@@ -12,9 +12,9 @@ ios/
 *.keystore
 google-services.json
 GoogleService-Info.plist
-storage/boundary
-# Offline map files
+# Offline map data
 offline-maps/*.osm.pbf
+offline-maps/*.mbtiles
 
-# MBTiles boundary files
-backend/storage/boundary/*.mbtiles
+# Boundary map databases
+backend/storage/boundary/**/*.mbtiles
