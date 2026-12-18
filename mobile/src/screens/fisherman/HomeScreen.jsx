@@ -76,7 +76,7 @@ export default function HomeScreen({ navigation }) {
     { id: 'sos',     label: t('sos.title') || 'SOS',             icon: 'warning',         color: '#EF4444', route: 'SOS'           },
     { id: 'market',  label: t('market.title') || 'Market Prices',   icon: 'pricetag',        color: '#F59E0B', route: 'MarketPrices'  },
     { id: 'compass', label: t('compass.title') || 'Compass',         icon: 'compass',         color: '#8B5CF6', route: 'Compass'       },
-    { id: 'offline_maps', label: lang === 'ta' ? 'ஆஃப்லைன் வரைபடம்' : 'Offline Maps', icon: 'map', color: '#EC4899', route: 'OfflineMaps' },
+    { id: 'border_alert', label: lang === 'ta' ? 'எல்லை எச்சரிக்கை' : 'Border Alert', icon: 'shield-checkmark', color: '#06B6D4', route: 'TripStart' },
   ];
 
   // ── Fetch Location ─────────────────────────────────────────────────────────

@@ -6,767 +6,397 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Animated,
-  Dimensions,
-  Modal,
-  TextInput,
   Alert,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import MapView, { UrlTile, LocalTile, Marker } from 'react-native-maps';
+import MapView, { Polygon, Polyline, Marker } from 'react-native-maps';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import * as FileSystem from 'expo-file-system/legacy';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
-import { getCachedFishingZones, cacheFishingZones, saveFishingZoneOffline } from '../../db/helpers';
-import { useNetwork } from '../../store/NetworkContext';
+import { cacheRecommendations, getCachedRecommendations } from '../../db/helpers';
+import { computeBoundaryMetrics, DEFAULT_IMBL_GEOJSON } from '../../services/positionEngine';
+import { CATCH_SPECIES, getSpeciesLabel, RECOMMENDATION_DISCLAIMER } from '../../constants/catchCatalog';
 import { useLanguage } from '../../store/LanguageContext';
-import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
+import { COLORS, SPACING, RADIUS } from '../../constants/colors';
 
-const { width, height } = Dimensions.get('window');
-const BOTTOM_SHEET_MIN = 80;
-const BOTTOM_SHEET_MAX = 300;
+const CELL_SIZE = 0.05;
 
-// Default Mock Recommendations
-const MOCK_RECOMMENDATIONS = [
-  {
-    _id: 'mock_1',
-    species: 'Mackerel',
-    abundance: 'high',
-    location: { lat: 8.401, lng: 76.985 },
-    fishermanId: { name: 'Jai Kumar' },
-    notes: 'Heavy school of Mackerels noticed. Caught 45kg in 2 hours using gill nets.',
-    createdAt: new Date(Date.now() - 3600000 * 2).toISOString(),
-  },
-  {
-    _id: 'mock_2',
-    species: 'Sardine',
-    abundance: 'high',
-    location: { lat: 8.368, lng: 76.962 },
-    fishermanId: { name: 'Karthik Raja' },
-    notes: 'Sardines are highly active here. Smooth currents.',
-    createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    _id: 'mock_3',
-    species: 'Pomfret',
-    abundance: 'medium',
-    location: { lat: 13.048, lng: 80.312 },
-    fishermanId: { name: 'Muthu Vel' },
-    notes: 'Pomfrets spotted in good quantities. Sea condition moderate.',
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-  },
-];
-
-const normalizeZones = (rawZones) => {
-  return rawZones.map((z) => {
-    const id = z.id || z._id || z.server_id || Math.random().toString();
-    const lat = z.location?.lat ?? z.lat ?? 8.4;
-    const lng = z.location?.lng ?? z.lng ?? 77.0;
-    
-    return {
-      id,
-      species: z.species || 'Unknown Fish',
-      abundance: z.abundance || 'medium',
-      latitude: Number(lat),
-      longitude: Number(lng),
-      reporterName: z.fishermanId?.name || z.reporter_name || 'Fisherman',
-      notes: z.notes || '',
-      createdAt: z.createdAt || z.created_at || new Date().toISOString(),
-      isPending: !!z.isPending,
-    };
-  });
+const getCellPolygonCoords = (cellId) => {
+  const [latStr, lonStr] = String(cellId).split('_');
+  const minLat = parseFloat(latStr);
+  const minLon = parseFloat(lonStr);
+  const maxLat = minLat + CELL_SIZE;
+  const maxLon = minLon + CELL_SIZE;
+  return [
+    { latitude: minLat, longitude: minLon },
+    { latitude: minLat, longitude: maxLon },
+    { latitude: maxLat, longitude: maxLon },
+    { latitude: maxLat, longitude: minLon },
+  ];
 };
 
-const getAbundanceColor = (level) => {
-  if (level === 'high') return COLORS.success;
-  if (level === 'medium') return COLORS.secondary;
-  return COLORS.info;
+const getCellFillColor = (rec) => {
+  if (rec.border_suppressed) return 'rgba(239, 68, 68, 0.55)';
+  if (rec.catch_per_hour_kg >= 25) return 'rgba(16, 185, 129, 0.60)';
+  if (rec.catch_per_hour_kg >= 12) return 'rgba(245, 158, 11, 0.55)';
+  return 'rgba(56, 189, 248, 0.55)';
 };
 
-const formatTimeAgo = (dateStr) => {
-  try {
-    const diff = Math.floor((Date.now() - new Date(dateStr)) / 1000);
-    if (diff < 60) return 'Just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
-    return `${Math.floor(diff / 86400)}d ago`;
-  } catch {
-    return 'Recently';
-  }
-};
-
-export default function FishingZoneScreen() {
+export default function FishingZoneScreen({ navigation }) {
+  const { lang } = useLanguage();
   const mapRef = useRef(null);
-  const sheetAnim = useRef(new Animated.Value(BOTTOM_SHEET_MIN)).current;
-  const { isConnected } = useNetwork();
-  const { t, lang } = useLanguage();
 
-  const [zones, setZones] = useState([]);
-  const [selectedZone, setSelectedZone] = useState(null);
-  const [isOffline, setIsOffline] = useState(false);
+  const [recs, setRecs] = useState([]);
+  const [selectedSpecies, setSelectedSpecies] = useState('All');
+  const [showSatellite, setShowSatellite] = useState(true);
+  const [selectedCell, setSelectedCell] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [userLocation, setUserLocation] = useState(null);
-  const [sheetExpanded, setSheetExpanded] = useState(false);
-  const [isMapDownloaded, setIsMapDownloaded] = useState(false);
+  const [fetchError, setFetchError] = useState('');
+  const [nearBorderKm, setNearBorderKm] = useState(null);
+  const [voting, setVoting] = useState(false);
 
-  // Report Modal state
-  const [reportModalVisible, setReportModalVisible] = useState(false);
-  const [reportSpecies, setReportSpecies] = useState('');
-  const [reportAbundance, setReportAbundance] = useState('medium');
-  const [reportNotes, setReportNotes] = useState('');
-  const [reporting, setReporting] = useState(false);
-
-  const tilesDir = `${FileSystem.documentDirectory}tiles/`;
-  const pathTemplate = `${tilesDir}{z}/{x}/{y}.png`;
-  const localPathTemplate = Platform.OS === 'android' ? pathTemplate.replace('file://', '') : pathTemplate;
-
-  const initialRegion = {
-    latitude: 8.4,
-    longitude: 77.0,
-    latitudeDelta: 0.25,
-    longitudeDelta: 0.25,
-  };
-
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        const coords = {
-          latitude: loc.coords.latitude,
-          longitude: loc.coords.longitude,
-        };
-        setUserLocation(coords);
-        // Focus map to user
-        mapRef.current?.animateToRegion(
-          { ...coords, latitudeDelta: 0.2, longitudeDelta: 0.2 },
-          1000
-        );
-      }
-    })();
-  }, []);
-
-  useEffect(() => {
-    loadZones();
-  }, [isConnected]);
-
-  const loadZones = async () => {
+  const loadRecommendations = async () => {
     setLoading(true);
+    setFetchError('');
     try {
-      const status = await AsyncStorage.getItem('@KadalThunai:offline_map_downloaded');
-      setIsMapDownloaded(status === 'true');
+      const cached = getCachedRecommendations();
+      if (cached.length > 0) setRecs(cached);
 
-      if (isConnected) {
-        const res = await api.get('/fishing-zones');
-        const rawData = res.data?.data || MOCK_RECOMMENDATIONS;
-        const normalized = normalizeZones(rawData);
-        await cacheFishingZones(rawData);
-        setZones(normalized);
-        setIsOffline(false);
-      } else {
-        throw new Error('offline');
+      // Always attempt backend fetch (works on local LAN even if internetReachable is false)
+      const res = await api.get(ENDPOINTS.RECOMMENDATIONS_FILE, { timeout: 6000 });
+      const list = res.data?.data || [];
+      setRecs(list);
+      if (list.length > 0) {
+        cacheRecommendations(list);
       }
     } catch (err) {
-      try {
-        const cached = await getCachedFishingZones();
-        const rawData = cached?.length ? cached : MOCK_RECOMMENDATIONS;
-        setZones(normalizeZones(rawData));
-      } catch (e) {
-        setZones(normalizeZones(MOCK_RECOMMENDATIONS));
+      const cached = getCachedRecommendations();
+      if (cached.length === 0) {
+        setFetchError(err?.response?.data?.message || err?.message || 'Unable to load recommendations from server.');
       }
-      setIsOffline(true);
     } finally {
       setLoading(false);
     }
   };
 
-  const openSheet = (zone) => {
-    setSelectedZone(zone);
-    Animated.spring(sheetAnim, {
-      toValue: BOTTOM_SHEET_MAX,
-      useNativeDriver: false,
-      tension: 60,
-      friction: 9,
-    }).start();
-    setSheetExpanded(true);
+  useEffect(() => {
+    loadRecommendations();
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === 'granted') {
+          const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+          const imbl = computeBoundaryMetrics(loc.coords.latitude, loc.coords.longitude);
+          if (imbl.side === 'LK' || imbl.distKm <= 10) {
+            setNearBorderKm(imbl.distKm);
+          }
+        }
+      } catch (_) {}
+    })();
+  }, []);
 
-    mapRef.current?.animateToRegion(
-      {
-        latitude: zone.latitude - 0.04,
-        longitude: zone.longitude,
-        latitudeDelta: 0.15,
-        longitudeDelta: 0.15,
-      },
-      500
-    );
-  };
+  const filtered = recs.filter((r) => {
+    const spMatch = selectedSpecies === 'All' || r.species.toLowerCase() === selectedSpecies.toLowerCase();
+    const satMatch = showSatellite || !r.satellite_flag || r.real_trips > 0 || r.synthetic_weight > 0;
+    return spMatch && satMatch;
+  });
 
-  const closeSheet = () => {
-    Animated.spring(sheetAnim, {
-      toValue: BOTTOM_SHEET_MIN,
-      useNativeDriver: false,
-      tension: 60,
-      friction: 9,
-    }).start(() => {
-      setSelectedZone(null);
-      setSheetExpanded(false);
-    });
-  };
+  // Deduplicate by cell_id for map polygon rendering (top species per cell)
+  const cellMap = new Map();
+  for (const r of filtered) {
+    if (!cellMap.has(r.cell_id)) cellMap.set(r.cell_id, r);
+  }
+  const visibleCells = Array.from(cellMap.values());
+  const hasSynthetic = visibleCells.some((c) => c.synthetic_weight > 0);
 
-  const handleReportRecommendation = async () => {
-    if (!reportSpecies.trim()) {
-      Alert.alert(
-        lang === 'ta' ? 'மீன் வகை தேவை' : 'Species Required',
-        lang === 'ta' ? 'தயவுசெய்து மீன் வகையை உள்ளிடவும்.' : 'Please enter the fish species.'
-      );
-      return;
-    }
+  const imblLines = (DEFAULT_IMBL_GEOJSON.features || []).map((f, idx) => ({
+    id: idx,
+    coords: f.geometry.coordinates.map(([lng, lat]) => ({ latitude: lat, longitude: lng })),
+  }));
 
-    if (!userLocation) {
-      Alert.alert(
-        lang === 'ta' ? 'ஜிபிஎஸ் சிக்னல் இல்லை' : 'GPS Required',
-        lang === 'ta' ? 'உங்களது தற்போதைய இருப்பிடத்தை கண்டறிய இயலவில்லை.' : 'Unable to acquire your current GPS coordinates.'
-      );
-      return;
-    }
-
-    setReporting(true);
-    const recommendationData = {
-      species: reportSpecies.trim(),
-      abundance: reportAbundance,
-      notes: reportNotes.trim(),
-      lat: userLocation.latitude,
-      lng: userLocation.longitude,
-    };
-
+  const submitVote = async (vote) => {
+    if (!selectedCell) return;
+    setVoting(true);
     try {
-      if (isConnected) {
-        await api.post('/fishing-zones', {
-          species: recommendationData.species,
-          abundance: recommendationData.abundance,
-          notes: recommendationData.notes,
-          location: { lat: recommendationData.lat, lng: recommendationData.lng },
-        });
-        Alert.alert(
-          lang === 'ta' ? 'வெற்றிகரமாக பகிரப்பட்டது' : 'Success',
-          lang === 'ta' ? 'உங்கள் மீன்பிடி பரிந்துரை மற்ற மீனவர்களுடன் பகிரப்பட்டது!' : 'Your fishing recommendation has been shared with other fishermen!'
-        );
-      } else {
-        // Save offline
-        await saveFishingZoneOffline(recommendationData);
-        Alert.alert(
-          lang === 'ta' ? 'ஆஃப்லைனில் சேமிக்கப்பட்டது' : 'Saved Offline',
-          lang === 'ta'
-            ? 'இணைய இணைப்பு இல்லாததால் பரிந்துரை ஆஃப்லைனில் சேமிக்கப்பட்டது. நெட்வொர்க் கிடைத்தவுடன் தானாக ஒத்திசைக்கப்படும்.'
-            : 'Saved offline. It will automatically sync to the server once internet is restored.'
-        );
-      }
-
-      // Reset Form & reload
-      setReportSpecies('');
-      setReportAbundance('medium');
-      setReportNotes('');
-      setReportModalVisible(false);
-      await loadZones();
-    } catch (err) {
-      Alert.alert(
-        lang === 'ta' ? 'பிழை' : 'Error',
-        lang === 'ta' ? 'பரிந்துரையை சேமிக்க முடியவில்லை.' : 'Failed to save recommendation.'
-      );
-      console.warn(err);
+      const deviceHash = (await AsyncStorage.getItem('device_hash_id')) || 'mobile-user';
+      await api.post(ENDPOINTS.FEEDBACK, {
+        cell_id: selectedCell.cell_id,
+        species: selectedCell.species,
+        device_hash: deviceHash,
+        vote,
+      });
+      Alert.alert('Thank You', 'Your feedback helps improve community catch recommendations.');
+    } catch (e) {
+      Alert.alert('Sign In / Network Required', 'Sign in while online to submit recommendation feedback.');
     } finally {
-      setReporting(false);
+      setVoting(false);
     }
   };
-
-  const centerOnUser = () => {
-    if (userLocation) {
-      mapRef.current?.animateToRegion(
-        { ...userLocation, latitudeDelta: 0.1, longitudeDelta: 0.1 },
-        600
-      );
-    }
-  };
-
-  const isMapOffline = isOffline || !isConnected;
 
   return (
-    <View style={styles.container}>
-      {/* Map View */}
-      <MapView
-        ref={mapRef}
-        style={StyleSheet.absoluteFillObject}
-        initialRegion={initialRegion}
-        mapType={isMapOffline && isMapDownloaded && Platform.OS === 'android' ? 'none' : 'standard'}
-        showsUserLocation={!!userLocation}
-        showsMyLocationButton={false}
-        showsCompass={false}
-        minZoomLevel={7}
-        maxZoomLevel={isMapOffline && isMapDownloaded ? 10 : 19}
-      >
-        {isMapOffline && isMapDownloaded ? (
-          <LocalTile pathTemplate={localPathTemplate} tileSize={256} zIndex={1} />
-        ) : (
-          <UrlTile
-            urlTemplate="https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
-            maximumZ={19}
-            flipY={false}
-            tileSize={256}
-          />
-        )}
-
-        {/* Render crowd-sourced points */}
-        {zones.map((zone) => {
-          const color = getAbundanceColor(zone.abundance);
-          return (
-            <Marker
-              key={zone.id}
-              coordinate={{ latitude: zone.latitude, longitude: zone.longitude }}
-              onPress={() => openSheet(zone)}
-              anchor={{ x: 0.5, y: 0.5 }}
-            >
-              <View style={[styles.markerContainer, { borderColor: color }]}>
-                <Ionicons name="fish" size={16} color={color} />
-                {zone.isPending && (
-                  <View style={styles.pendingBadgeDot} />
-                )}
-              </View>
-            </Marker>
-          );
-        })}
-      </MapView>
-
-      {/* Header Overlay */}
-      <SafeAreaView edges={['top']} style={styles.headerWrapper}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>
-            {lang === 'ta' ? 'மீன் வள பரிந்துரைகள்' : 'Fish Recommendations'}
-          </Text>
-          {isOffline && (
-            <View style={styles.offlinePill}>
-              <Ionicons name="wifi-off" size={12} color="#fff" style={{ marginRight: 4 }} />
-              <Text style={styles.offlineText}>{lang === 'ta' ? 'ஆஃப்லைன்' : 'Offline'}</Text>
-            </View>
-          )}
-        </View>
-      </SafeAreaView>
-
-      {/* Loading Overlay */}
-      {loading && (
-        <View style={styles.loadingOverlay}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
-          <Text style={styles.loadingText}>
-            {lang === 'ta' ? 'பரிந்துரைகளை ஏற்றுகிறது...' : 'Loading recommendations...'}
+    <SafeAreaView style={styles.safe}>
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 10 }}>
+          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+        </TouchableOpacity>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>Fish Recommendations</Text>
+          <Text style={styles.headerSub}>
+            {visibleCells.length} grid cells (0.05°) • 30-day weighted
           </Text>
         </View>
-      )}
-
-      {/* Floating Action Buttons */}
-      <View style={styles.fabContainer}>
-        {/* Recenter GPS */}
-        {userLocation && (
-          <TouchableOpacity style={styles.fabMini} onPress={centerOnUser} activeOpacity={0.85}>
-            <Ionicons name="locate" size={20} color={COLORS.textPrimary} />
-          </TouchableOpacity>
-        )}
-
-        {/* Report Recommendation FAB */}
-        <TouchableOpacity
-          style={styles.fabMain}
-          onPress={() => setReportModalVisible(true)}
-          activeOpacity={0.85}
-        >
-          <Ionicons name="add" size={24} color="#fff" />
-          <Text style={styles.fabText}>
-            {lang === 'ta' ? 'பரிந்துரை சேர்' : 'Report Catch'}
-          </Text>
+        <TouchableOpacity onPress={loadRecommendations} style={[styles.satBtn, { marginRight: 6 }]}>
+          <Ionicons name="refresh" size={16} color={COLORS.text} />
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setShowSatellite(!showSatellite)} style={styles.satBtn}>
+          <Ionicons name="planet" size={16} color={showSatellite ? '#38BDF8' : COLORS.textMuted} />
+          <Text style={styles.satBtnText}>INCOIS</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Bottom Sheet Detail View */}
-      {selectedZone && (
-        <Animated.View style={[styles.bottomSheet, { height: sheetAnim }]}>
-          <View style={styles.sheetHandleWrapper}>
-            <View style={styles.sheetHandle} />
-          </View>
-
-          <View style={styles.sheetContent}>
-            {/* Title / Species */}
-            <View style={styles.sheetHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.sheetSpecies}>🐟 {selectedZone.species}</Text>
-                <Text style={styles.sheetReporter}>
-                  {lang === 'ta' ? 'பகிர்ந்தவர்: ' : 'Reported by: '}{selectedZone.reporterName}
-                </Text>
-              </View>
-              <TouchableOpacity onPress={closeSheet} style={styles.closeBtn}>
-                <Ionicons name="close" size={20} color={COLORS.textSecondary} />
-              </TouchableOpacity>
-            </View>
-
-            {/* Abundance Pill & Coordinates */}
-            <View style={styles.sheetStats}>
-              <View style={[styles.statBadge, { borderColor: getAbundanceColor(selectedZone.abundance) }]}>
-                <Text style={[styles.statValue, { color: getAbundanceColor(selectedZone.abundance) }]}>
-                  {selectedZone.abundance.toUpperCase()}
-                </Text>
-                <Text style={styles.statLabel}>{lang === 'ta' ? 'அளவு' : 'Abundance'}</Text>
-              </View>
-
-              <View style={styles.statBadge}>
-                <Text style={styles.statValue}>
-                  {selectedZone.latitude.toFixed(4)}, {selectedZone.longitude.toFixed(4)}
-                </Text>
-                <Text style={styles.statLabel}>{lang === 'ta' ? 'இருப்பிடம்' : 'Coordinates'}</Text>
-              </View>
-
-              <View style={styles.statBadge}>
-                <Text style={styles.statValue}>{formatTimeAgo(selectedZone.createdAt)}</Text>
-                <Text style={styles.statLabel}>{lang === 'ta' ? 'நேரம்' : 'Time'}</Text>
-              </View>
-            </View>
-
-            {/* Notes Section */}
-            {selectedZone.notes ? (
-              <ScrollView style={styles.notesSection}>
-                <Text style={styles.notesTitle}>{lang === 'ta' ? 'குறிப்புகள் / விவரங்கள்' : 'Fisherman Notes'}</Text>
-                <Text style={styles.notesBody}>"{selectedZone.notes}"</Text>
-              </ScrollView>
-            ) : (
-              <View style={styles.notesSection}>
-                <Text style={[styles.notesBody, { fontStyle: 'italic', color: COLORS.textMuted }]}>
-                  {lang === 'ta' ? 'கூடுதல் குறிப்புகள் ஏதுமில்லை.' : 'No additional notes provided.'}
-                </Text>
-              </View>
-            )}
-          </View>
-        </Animated.View>
+      {/* R16 Synthetic Data Warning */}
+      {hasSynthetic && (
+        <View style={styles.synthBanner}>
+          <Ionicons name="flask" size={16} color="#FEF08A" />
+          <Text style={styles.synthBannerText}>Test data, not real catches</Text>
+        </View>
       )}
 
-      {/* Add Recommendation Modal */}
-      <Modal
-        animationType="slide"
-        transparent={true}
-        visible={reportModalVisible}
-        onRequestClose={() => setReportModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Modal Title */}
-            <Text style={styles.modalTitle}>
-              {lang === 'ta' ? 'மீன் வள பரிந்துரை' : 'Report Catch Location'}
-            </Text>
-            <Text style={styles.modalSub}>
-              {lang === 'ta'
-                ? 'நீங்கள் அதிகமாக மீன் பிடித்த இடத்தைப் பகிர்ந்து மற்ற மீனவர்களுக்கு உதவலாம்.'
-                : 'Help other fishermen by marking coordinates where you found a heavy fish density.'}
-            </Text>
-
-            {/* Species Input */}
-            <Text style={styles.inputLabel}>{lang === 'ta' ? 'மீன் வகை (Species):' : 'Fish Species:'}</Text>
-            <TextInput
-              style={styles.input}
-              placeholder={lang === 'ta' ? 'உதாரணம்: அயலை / மத்தி / வாவல்' : 'e.g. Mackerel, Sardine, Pomfret'}
-              placeholderTextColor={COLORS.textMuted}
-              value={reportSpecies}
-              onChangeText={setReportSpecies}
-            />
-
-            {/* Abundance Select */}
-            <Text style={styles.inputLabel}>{lang === 'ta' ? 'மீன் அடர்த்தி / அளவு:' : 'Abundance / Density:'}</Text>
-            <View style={styles.abundanceRow}>
-              {['low', 'medium', 'high'].map((level) => {
-                const active = reportAbundance === level;
-                const activeColor = getAbundanceColor(level);
-                return (
-                  <TouchableOpacity
-                    key={level}
-                    style={[
-                      styles.abundanceBtn,
-                      active && { backgroundColor: activeColor + '33', borderColor: activeColor },
-                    ]}
-                    onPress={() => setReportAbundance(level)}
-                    activeOpacity={0.8}
-                  >
-                    <Text
-                      style={[
-                        styles.abundanceText,
-                        { color: active ? activeColor : COLORS.textSecondary },
-                      ]}
-                    >
-                      {level.toUpperCase()}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-
-            {/* Notes Input */}
-            <Text style={styles.inputLabel}>{lang === 'ta' ? 'விவரம் (Notes):' : 'Catch Observations:'}</Text>
-            <TextInput
-              style={[styles.input, styles.inputArea]}
-              placeholder={lang === 'ta' ? 'அலைகள், தூண்டில்/வலை விவரம்...' : 'e.g. Swell state, net type, estimate caught (kg)...'}
-              placeholderTextColor={COLORS.textMuted}
-              value={reportNotes}
-              onChangeText={setReportNotes}
-              multiline
-              numberOfLines={3}
-            />
-
-            {/* Coordinates indicator */}
-            <View style={styles.coordsIndicator}>
-              <Ionicons name="location" size={14} color={COLORS.secondary} />
-              <Text style={styles.coordsIndicatorText}>
-                {userLocation
-                  ? `${userLocation.latitude.toFixed(5)}, ${userLocation.longitude.toFixed(5)} (Live)`
-                  : (lang === 'ta' ? 'ஜிபிஎஸ் தேடுகிறது...' : 'Acquiring GPS...')}
-              </Text>
-            </View>
-
-            {/* Buttons */}
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalBtn, styles.modalBtnCancel]}
-                onPress={() => setReportModalVisible(false)}
-                disabled={reporting}
-              >
-                <Text style={styles.modalBtnTextCancel}>{lang === 'ta' ? 'ரத்து' : 'Cancel'}</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.modalBtn, styles.modalBtnSubmit]}
-                onPress={handleReportRecommendation}
-                disabled={reporting || !userLocation}
-              >
-                {reporting ? (
-                  <ActivityIndicator color="#fff" size="small" />
-                ) : (
-                  <Text style={styles.modalBtnText}>{lang === 'ta' ? 'பகிர்' : 'Submit'}</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
+      {/* Error banner if offline with no cache */}
+      {fetchError ? (
+        <View style={styles.borderBanner}>
+          <Ionicons name="alert-circle" size={18} color="#fff" />
+          <Text style={styles.borderBannerText}>{fetchError}</Text>
         </View>
-      </Modal>
-    </View>
+      ) : null}
+
+      {/* R12 Phone within 10 km of IMBL Warning */}
+      {nearBorderKm !== null && (
+        <View style={styles.borderBanner}>
+          <Ionicons name="warning" size={18} color="#fff" />
+          <Text style={styles.borderBannerText}>
+            Border Warning: You are {nearBorderKm.toFixed(1)} km from IMBL (&lt; 10 km). Recommendations suppressed near border.
+          </Text>
+        </View>
+      )}
+
+      {/* Species Filter */}
+      <View style={styles.filterWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12 }}>
+          <TouchableOpacity
+            style={[styles.chip, selectedSpecies === 'All' && styles.chipActive]}
+            onPress={() => setSelectedSpecies('All')}
+          >
+            <Text style={[styles.chipText, selectedSpecies === 'All' && styles.chipTextActive]}>All</Text>
+          </TouchableOpacity>
+          {CATCH_SPECIES.map((sp) => {
+            const active = selectedSpecies === sp.id;
+            return (
+              <TouchableOpacity
+                key={sp.id}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setSelectedSpecies(sp.id)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                  {sp.icon} {sp[lang] || sp.en}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
+      {/* Map */}
+      <View style={{ flex: 1 }}>
+        {loading && visibleCells.length === 0 ? (
+          <ActivityIndicator size="large" color={COLORS.primaryLight} style={{ marginTop: 60 }} />
+        ) : (
+          <MapView
+            ref={mapRef}
+            style={{ flex: 1 }}
+            initialRegion={{
+              latitude: 10.2,
+              longitude: 78.8,
+              latitudeDelta: 5.5,
+              longitudeDelta: 5.5,
+            }}
+          >
+            {imblLines.map((line) => (
+              <Polyline
+                key={line.id}
+                coordinates={line.coords}
+                strokeColor="#EF4444"
+                strokeWidth={2.5}
+                lineDashPattern={[6, 4]}
+              />
+            ))}
+
+            {visibleCells.map((cell) => (
+              <React.Fragment key={`${cell.cell_id}_${cell.species}`}>
+                <Polygon
+                  coordinates={getCellPolygonCoords(cell.cell_id)}
+                  fillColor={getCellFillColor(cell)}
+                  strokeColor={cell.border_suppressed ? '#EF4444' : cell.satellite_flag && showSatellite ? '#38BDF8' : '#10B981'}
+                  strokeWidth={2}
+                  tappable
+                  onPress={() => setSelectedCell(cell)}
+                />
+                <Marker
+                  coordinate={{ latitude: cell.center_lat, longitude: cell.center_lon }}
+                  onPress={() => setSelectedCell(cell)}
+                  pinColor={cell.border_suppressed ? 'red' : cell.catch_per_hour_kg >= 25 ? 'green' : 'orange'}
+                />
+              </React.Fragment>
+            ))}
+          </MapView>
+        )}
+
+        {/* Tap-through Card (R11, R13, Section 16) */}
+        {selectedCell && (
+          <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>
+                  {selectedCell.border_suppressed
+                    ? '⚠️ Boundary Warning (< 10 km to IMBL)'
+                    : `${getSpeciesLabel(selectedCell.species, lang)} • ${selectedCell.catch_per_hour_kg} kg/hr`}
+                </Text>
+                <Text style={styles.cardSub}>
+                  Cell {selectedCell.cell_id} •{' '}
+                  {selectedCell.synthetic_weight > 0
+                    ? 'Test data, not real catches'
+                    : selectedCell.confidence === 'community'
+                    ? 'Community Verified'
+                    : 'Limited Data'}
+                  {selectedCell.satellite_flag ? ' • INCOIS PFZ' : ''}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setSelectedCell(null)}>
+                <Ionicons name="close-circle" size={24} color={COLORS.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {selectedCell.border_suppressed ? (
+              <Text style={styles.suppressedText}>
+                No fishing recommendation is shown within 10 km of the India–Sri Lanka boundary. Follow official charts and border warnings.
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.evidenceText}>
+                  Evidence: {selectedCell.real_trips} real trip(s) • {selectedCell.real_devices} boat/device(s)
+                  {selectedCell.data_window_start
+                    ? ` • ${new Date(selectedCell.data_window_start).toLocaleDateString()} – ${new Date(selectedCell.data_window_end).toLocaleDateString()}`
+                    : ''}
+                </Text>
+
+                <View style={styles.feedbackRow}>
+                  <TouchableOpacity
+                    style={[styles.fbBtn, { backgroundColor: 'rgba(16,185,129,0.2)', borderColor: COLORS.success }]}
+                    onPress={() => submitVote('accurate')}
+                    disabled={voting}
+                  >
+                    <Text style={styles.fbText}>👍 This was accurate</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.fbBtn, { backgroundColor: 'rgba(239,68,68,0.2)', borderColor: COLORS.danger }]}
+                    onPress={() => submitVote('not_accurate')}
+                    disabled={voting}
+                  >
+                    <Text style={styles.fbText}>👎 Not accurate</Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
+
+            <Text style={styles.disclaimer}>{RECOMMENDATION_DISCLAIMER}</Text>
+          </View>
+        )}
+      </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  headerWrapper: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 10,
-  },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.cardGlass,
-    marginHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    padding: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  headerTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
-  offlinePill: {
+  headerTitle: { fontSize: 17, fontWeight: '700', color: COLORS.text },
+  headerSub: { fontSize: 11, color: COLORS.textSecondary },
+  satBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.sos,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  offlineText: { color: '#fff', fontSize: 10, fontWeight: '800' },
-  loadingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(10, 22, 40, 0.8)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 20,
-  },
-  loadingText: { color: COLORS.textPrimary, fontSize: 13, marginTop: 12, fontWeight: '600' },
-  markerContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.background,
-    borderWidth: 2.5,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...SHADOWS.md,
-  },
-  pendingBadgeDot: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.secondary,
-  },
-  fabContainer: {
-    position: 'absolute',
-    bottom: BOTTOM_SHEET_MIN + 20,
-    right: SPACING.md,
-    alignItems: 'flex-end',
-    gap: SPACING.sm,
-    zIndex: 5,
-  },
-  fabMini: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    ...SHADOWS.md,
   },
-  fabMain: {
+  satBtnText: { color: COLORS.text, fontSize: 11, fontWeight: '700' },
+  synthBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 25,
-    gap: 6,
-    ...SHADOWS.md,
+    gap: 8,
+    backgroundColor: '#713F12',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  fabText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  bottomSheet: {
+  synthBannerText: { color: '#FEF08A', fontSize: 12, fontWeight: '700' },
+  borderBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#991B1B',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  borderBannerText: { flex: 1, color: '#fff', fontSize: 12, fontWeight: '700' },
+  filterWrap: { paddingVertical: 8, backgroundColor: COLORS.surface },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginRight: 8,
+  },
+  chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primaryLight },
+  chipText: { color: COLORS.textSecondary, fontSize: 12, fontWeight: '600' },
+  chipTextActive: { color: '#fff', fontWeight: '700' },
+  card: {
     position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    ...SHADOWS.lg,
-    zIndex: 10,
-  },
-  sheetHandleWrapper: {
-    width: '100%',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  sheetHandle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: COLORS.border,
-  },
-  sheetContent: { flex: 1, paddingHorizontal: SPACING.md },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  sheetSpecies: { fontSize: 18, fontWeight: '700', color: COLORS.textPrimary },
-  sheetReporter: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  closeBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: COLORS.backgroundLight,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sheetStats: { flexDirection: 'row', gap: SPACING.sm, marginBottom: 16 },
-  statBadge: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  statValue: { fontSize: 12, fontWeight: '700', color: COLORS.textPrimary },
-  statLabel: { fontSize: 10, color: COLORS.textMuted, marginTop: 2 },
-  notesSection: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 20,
-  },
-  notesTitle: { fontSize: 11, fontWeight: '700', color: COLORS.textMuted, textTransform: 'uppercase', marginBottom: 4 },
-  notesBody: { fontSize: 13, color: COLORS.textPrimary, lineHeight: 18 },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  modalContent: {
-    width: width - 32,
+    bottom: 12,
+    left: 12,
+    right: 12,
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    ...SHADOWS.lg,
   },
-  modalTitle: { fontSize: 17, fontWeight: '700', color: COLORS.textPrimary, marginBottom: 4 },
-  modalSub: { fontSize: 12, color: COLORS.textSecondary, lineHeight: 16, marginBottom: 16 },
-  inputLabel: { fontSize: 12, fontWeight: '600', color: COLORS.textMuted, marginBottom: 6 },
-  input: {
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    color: COLORS.textPrimary,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 13,
-    marginBottom: 14,
-  },
-  inputArea: { height: 70, textAlignVertical: 'top' },
-  abundanceRow: { flexDirection: 'row', gap: SPACING.sm, marginBottom: 14 },
-  abundanceBtn: {
+  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
+  cardTitle: { fontSize: 15, fontWeight: '800', color: COLORS.text },
+  cardSub: { fontSize: 12, color: COLORS.accentLight, marginTop: 2 },
+  suppressedText: { color: '#FCA5A5', fontSize: 13, marginVertical: 6 },
+  evidenceText: { color: COLORS.textSecondary, fontSize: 12, marginBottom: 10 },
+  feedbackRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  fbBtn: {
     flex: 1,
+    paddingVertical: 8,
+    borderRadius: RADIUS.sm,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingVertical: 10,
     alignItems: 'center',
-    backgroundColor: COLORS.background,
   },
-  abundanceText: { fontSize: 11, fontWeight: '700' },
-  coordsIndicator: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 10,
-    borderRadius: RADIUS.md,
-    marginBottom: 16,
-  },
-  coordsIndicatorText: { fontSize: 12, color: COLORS.textPrimary, fontWeight: '600' },
-  modalButtons: { flexDirection: 'row', gap: SPACING.sm },
-  modalBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalBtnCancel: { backgroundColor: COLORS.background, borderWidth: 1, borderColor: COLORS.border },
-  modalBtnSubmit: { backgroundColor: COLORS.primary },
-  modalBtnTextCancel: { color: COLORS.textSecondary, fontWeight: '700', fontSize: 13 },
-  modalBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  fbText: { color: COLORS.text, fontSize: 12, fontWeight: '700' },
+  disclaimer: { color: COLORS.textMuted, fontSize: 10, lineHeight: 14 },
 });

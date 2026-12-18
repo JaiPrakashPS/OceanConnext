@@ -1,0 +1,12 @@
+{
+  "version": "2026.12.1",
+  "region": "IN-LK",
+  "source_name": "Marine Regions (VLIZ) and UN treaty texts, 1974 and 1976 India-Sri Lanka agreements",
+  "source_date": "2026-12-17",
+  "approved_by": "PENDING",
+  "alert_thresholds_km": { "caution": 2, "danger": 0.5 },
+  "files": [
+    { "type": "mbtiles", "name": "india-srilanka.mbtiles", "size_bytes": 907063296, "sha256": "739e064a48643d563568c09ef798df070001d506a0ccc8e4dbefbf815268a533" },
+    { "type": "geojson", "name": "imbl.geojson", "size_bytes": 2387, "sha256": "ddce74523fe49bef49deb8344bbb5d203c6f3cf5cc393cfed8a260e70a05832d" }
+  ]
+}

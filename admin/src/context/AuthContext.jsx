@@ -9,7 +9,13 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const stored = localStorage.getItem('adminUser');
-    if (stored) setUser(JSON.parse(stored));
+    const token = localStorage.getItem('adminToken');
+    if (stored && token) {
+      setUser(JSON.parse(stored));
+    } else {
+      localStorage.removeItem('adminUser');
+      localStorage.removeItem('adminToken');
+    }
     setLoading(false);
   }, []);
 

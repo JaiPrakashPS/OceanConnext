@@ -4,6 +4,7 @@ const connectDB = require('./config/db');
 const { port } = require('./config/env');
 
 const { seedHistoricalPrices, syncDailyPrices } = require('./services/fmpis.service');
+const { runAggregation } = require('./services/recommendationAggregator');
 
 const startServer = async () => {
   await connectDB();
@@ -20,6 +21,15 @@ const startServer = async () => {
       console.error('❌ Daily sync error:', err.message);
     }
   }, 24 * 60 * 60 * 1000);
+
+  // Schedule catch recommendation aggregation every 6 hours
+  setInterval(async () => {
+    try {
+      await runAggregation();
+    } catch (err) {
+      console.error('❌ Recommendation aggregation error:', err.message);
+    }
+  }, 6 * 60 * 60 * 1000);
 
   const server = app.listen(port, () => {
     console.log(`\n🚀 KadalThunai API running on port ${port}`);

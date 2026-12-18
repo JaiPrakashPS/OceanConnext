@@ -251,13 +251,12 @@ export default function OfficerHomeScreen({ navigation }) {
 
   const actions = [
     { icon: 'warning', label: lang === 'ta' ? 'SOS கண்காணி' : 'Monitor SOS', color: THEME.danger, screen: 'SOSMonitor' },
-    { icon: 'map', label: lang === 'ta' ? 'ஆஃப்லைன் வரைபடம்' : 'Offline Maps', color: THEME.warning, screen: 'OfflineMaps' },
-    { icon: 'chatbubbles', label: lang === 'ta' ? 'புகார்கள்' : 'Complaints', color: THEME.primary, screen: 'ComplaintResolve' },
     { icon: 'ribbon', label: lang === 'ta' ? 'திட்டங்கள்' : 'Schemes', color: THEME.success, screen: 'SchemePublish' },
     { icon: 'pricetag', label: lang === 'ta' ? 'விலை நிலவரம்' : 'Prices', color: '#A78BFA', screen: 'PriceManage' },
     { icon: 'megaphone', label: lang === 'ta' ? 'அறிவிப்பு' : 'Broadcast', color: THEME.secondary, screen: 'Broadcast' },
     { icon: 'navigate', label: lang === 'ta' ? 'வரைபடம்' : 'Map View', color: '#22D3EE', screen: 'MapView' },
-    { icon: 'locate', label: lang === 'ta' ? 'மீன்பிடி மண்டலங்கள்' : 'Fishing Zones', color: '#34D399', screen: 'FishingZones' },
+    { icon: 'shield-checkmark', label: lang === 'ta' ? 'எல்லை எச்சரிக்கை' : 'Border Alert', color: '#38BDF8', screen: 'CrewStatus' },
+    { icon: 'fish', label: lang === 'ta' ? 'மீன் பரிந்துரைகள்' : 'Fish Recommendations', color: '#10B981', screen: 'FishRecommendations' },
   ];
 
   const renderWeatherCard = () => (

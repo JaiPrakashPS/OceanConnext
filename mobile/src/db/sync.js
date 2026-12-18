@@ -9,7 +9,9 @@ import {
   markComplaintFailed,
   getPendingFishingZones, markFishingZoneSynced,
   markFishingZoneFailed,
+  getPendingCatchReports, markCatchReportSynced, markCatchReportFailed,
 } from './helpers';
+import { syncPendingTrips } from '../services/tripSync';
 
 /**
  * Sync all pending offline records to the backend.
@@ -112,6 +114,24 @@ export const syncAllPending = async () => {
           results.fishingZones++;
         } else {
           markFishingZoneFailed(parseInt(r.localId), r.error);
+        }
+      }
+    }
+
+    // ── Sync IMBL border trips ──
+    const tripRes = await syncPendingTrips();
+    results.trips = tripRes.synced || 0;
+
+    // ── Sync Community Catch Reports (UUID-idempotent) ──
+    const pendingReports = getPendingCatchReports();
+    if (pendingReports.length > 0) {
+      const res = await api.post(ENDPOINTS.CATCHES_SYNC, { reports: pendingReports });
+      for (const r of res.data.reportResults || []) {
+        if (r.success) {
+          markCatchReportSynced(r.uuid);
+          results.catches++;
+        } else {
+          markCatchReportFailed(r.uuid, r.error);
         }
       }
     }

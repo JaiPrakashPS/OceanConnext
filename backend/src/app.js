@@ -20,6 +20,14 @@ const notificationRoutes = require('./routes/notification.routes');
 const weatherRoutes = require('./routes/weather.routes');
 const analyticsRoutes = require('./routes/analytics.routes');
 const adminRoutes = require('./routes/admin.routes');
+const boundaryRoutes = require('./routes/boundary.routes');
+const borderConsentRoutes = require('./routes/borderConsent.routes');
+const tripRoutes = require('./routes/trip.routes');
+const recommendationRoutes = require('./routes/recommendation.routes');
+const authenticate = require('./middleware/authenticate');
+const authorize = require('./middleware/authorize');
+const { submitFeedback } = require('./controllers/recommendation.controller');
+const { getBoatCatches } = require('./controllers/catch.controller');
 
 const app = express();
 
@@ -37,9 +45,10 @@ app.use(cors({
 }));
 
 // ─── Rate limiting ─────────────────────────────────────────────────────────
+const isDev = process.env.NODE_ENV !== 'production';
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 300,
+  max: isDev ? 5000 : 300,
   message: { success: false, message: 'Too many requests. Please try again later.' },
 });
 app.use('/api', limiter);
@@ -47,7 +56,7 @@ app.use('/api', limiter);
 // Stricter limiter for auth endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  max: isDev ? 200 : 20,
   message: { success: false, message: 'Too many auth attempts. Please try again in 15 minutes.' },
 });
 
@@ -88,6 +97,12 @@ app.use(`${API_PREFIX}/notifications`, notificationRoutes);
 app.use(`${API_PREFIX}/weather`, weatherRoutes);
 app.use(`${API_PREFIX}/analytics`, analyticsRoutes);
 app.use(`${API_PREFIX}/admin`, adminRoutes);
+app.use(`${API_PREFIX}/boundary`, boundaryRoutes);
+app.use(`${API_PREFIX}/consent`, borderConsentRoutes);
+app.use(`${API_PREFIX}/trips`, tripRoutes);
+app.use(`${API_PREFIX}/recommendations`, recommendationRoutes);
+app.post(`${API_PREFIX}/feedback`, authenticate, authorize('fisherman'), submitFeedback);
+app.get(`${API_PREFIX}/boat/:boatId/catches`, authenticate, authorize('officer', 'admin'), getBoatCatches);
 
 // ─── 404 Handler ──────────────────────────────────────────────────────────
 app.use((req, res) => {

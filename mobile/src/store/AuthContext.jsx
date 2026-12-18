@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import api from '../api/axios';
+import { ENDPOINTS } from '../constants/api';
 import { setLanguage } from '../i18n';
 import {
   authenticateLocalUser,
@@ -7,6 +9,7 @@ import {
   getLocalUser,
   saveLocalBoat,
   saveLocalProfile,
+  upsertLocalUser,
 } from '../db/helpers';
 
 const AuthContext = createContext(null);
@@ -24,12 +27,12 @@ export const AuthProvider = ({ children }) => {
     try {
       const [storedUser] = await AsyncStorage.multiGet(['user']);
       const parsedUser = storedUser[1] ? JSON.parse(storedUser[1]) : null;
-      const localUser = parsedUser ? getLocalUser(parsedUser.id) : null;
+      const activeUser = parsedUser ? (getLocalUser(parsedUser.id) || parsedUser) : null;
 
-      if (localUser) {
-        setUser(localUser);
-        if (localUser.preferredLanguage) {
-          await setLanguage(localUser.preferredLanguage);
+      if (activeUser) {
+        setUser(activeUser);
+        if (activeUser.preferredLanguage) {
+          await setLanguage(activeUser.preferredLanguage);
         }
       }
     } catch (_) {
@@ -39,9 +42,35 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = async (email, password) => {
-    const userData = authenticateLocalUser(email, password);
-    if (!userData) {
-      throw new Error('Invalid email or password.');
+    const normalizedEmail = email.trim().toLowerCase();
+    let userData = null;
+
+    try {
+      const res = await api.post(ENDPOINTS.LOGIN, {
+        email: normalizedEmail,
+        password,
+      });
+      const { user: serverUser, accessToken, refreshToken } = res.data.data;
+      userData = serverUser;
+
+      await AsyncStorage.setItem('accessToken', accessToken);
+      await AsyncStorage.setItem('refreshToken', refreshToken);
+
+      try {
+        upsertLocalUser({ ...serverUser, password });
+      } catch (_) {}
+    } catch (apiError) {
+      // If server responded with an auth/validation error (401/403/400), surface it directly
+      if (apiError?.response) {
+        const msg = apiError.response.data?.message || 'Invalid email or password.';
+        throw new Error(msg);
+      }
+
+      // Network unreachable / offline: fall back to local SQLite user cache
+      userData = authenticateLocalUser(normalizedEmail, password);
+      if (!userData) {
+        throw new Error('Unable to reach server. Please check your connection or credentials.');
+      }
     }
 
     saveLocalProfile(userData);
@@ -56,15 +85,35 @@ export const AuthProvider = ({ children }) => {
   };
 
   const register = async (data) => {
-    let userData;
+    let userData = null;
+
     try {
-      userData = createLocalUser(data);
-    } catch (error) {
-      if (error?.message?.includes('UNIQUE constraint failed')) {
-        throw new Error('An account with this email already exists.');
+      const res = await api.post(ENDPOINTS.REGISTER, data);
+      const { user: serverUser, accessToken, refreshToken } = res.data.data;
+      userData = serverUser;
+
+      await AsyncStorage.setItem('accessToken', accessToken);
+      await AsyncStorage.setItem('refreshToken', refreshToken);
+
+      try {
+        upsertLocalUser({ ...serverUser, password: data.password });
+      } catch (_) {}
+    } catch (apiError) {
+      if (apiError?.response) {
+        const msg = apiError.response.data?.message || 'Registration failed.';
+        throw new Error(msg);
       }
-      throw error;
+
+      try {
+        userData = createLocalUser(data);
+      } catch (error) {
+        if (error?.message?.includes('UNIQUE constraint failed')) {
+          throw new Error('An account with this email already exists.');
+        }
+        throw error;
+      }
     }
+
     saveLocalProfile(userData);
     if (data.boat) {
       saveLocalBoat(data.boat);
@@ -76,7 +125,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    await AsyncStorage.removeItem('user');
+    await AsyncStorage.multiRemove(['accessToken', 'refreshToken', 'user']);
     setUser(null);
   };
 

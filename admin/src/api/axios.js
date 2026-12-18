@@ -17,7 +17,10 @@ api.interceptors.response.use(
   async (err) => {
     if (err.response?.status === 401) {
       localStorage.removeItem('adminToken');
-      window.location.href = '/login';
+      localStorage.removeItem('adminUser');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
     }
     return Promise.reject(err);
   }

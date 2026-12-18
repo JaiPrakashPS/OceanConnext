@@ -1,254 +1,316 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import {
+  AreaChart,
+  Area,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
+import { Fish, CheckCircle2, Anchor, ShieldCheck, RefreshCw, AlertCircle, Flag } from 'lucide-react';
 import api from '../api/axios';
-import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import styles from './Dashboard.module.css';
+import { useTheme } from '../context/ThemeContext';
+import StatusChip from '../components/StatusChip';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const KpiCard = ({ label, value, delta, Icon, sparkData, colorVar }) => (
+  <div className="ds-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <span style={{ fontSize: 13, color: 'var(--color-text-muted)', fontWeight: 500 }}>{label}</span>
+      <Icon size={18} color={colorVar || 'var(--color-accent)'} />
+    </div>
+    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+      <div>
+        <div className="tabular" style={{ fontSize: 28, fontWeight: 600, lineHeight: 1.1 }}>{value}</div>
+        <div className="tabular" style={{ fontSize: 12, color: 'var(--color-community)', marginTop: 4 }}>{delta}</div>
+      </div>
+      <div style={{ width: 88, height: 34 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={sparkData}>
+            <Line
+              type="monotone"
+              dataKey="v"
+              stroke={colorVar || 'var(--color-accent)'}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  </div>
+);
 
 export default function DashboardPage() {
-  const [overview, setOverview] = useState(null);
-  const [catchData, setCatchData] = useState(null);
-  const [sosData, setSosData] = useState(null);
-  const [weather, setWeather] = useState(null);
+  const { dataHealth, refreshHealth } = useTheme();
+  const [reports, setReports] = useState([]);
+  const [recs, setRecs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [errorAt, setErrorAt] = useState(null);
 
   const loadData = useCallback(async () => {
-    setLoading(true);
     setError('');
     try {
-      const fetchWeather = api.get('/weather', { params: { lat: 13.0827, lon: 80.2707 } })
-        .then(res => res.data?.data)
-        .catch(() => null);
-
-      const [ov, cd, sd, wt] = await Promise.all([
-        api.get('/analytics/overview'),
-        api.get('/analytics/catches', { params: { year: new Date().getFullYear() } }),
-        api.get('/analytics/sos'),
-        fetchWeather,
+      const [repRes, recRes] = await Promise.all([
+        api.get('/admin/catches/reports'),
+        api.get('/recommendations/file'),
       ]);
-
-      setOverview(ov.data?.data || null);
-      setCatchData(cd.data?.data || null);
-      setSosData(sd.data?.data || null);
-      setWeather(wt);
+      setReports(repRes.data?.data || []);
+      setRecs(recRes.data?.data || []);
+      await refreshHealth();
     } catch (err) {
-      console.warn('Dashboard fetch error:', err);
-      setError(
-        err.response?.data?.message ||
-        'Unable to load analytics data from server. Please verify backend connection.'
-      );
+      setError(err?.response?.data?.message || 'Unable to load dashboard analytics.');
+      setErrorAt(new Date().toLocaleTimeString());
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [refreshHealth]);
 
   useEffect(() => {
     loadData();
+    const timer = setInterval(loadData, 60000);
+    return () => clearInterval(timer);
   }, [loadData]);
+
+  // Compute KPIs & 30-day series
+  const totalReports = reports.length;
+  const realReports = reports.filter((r) => !r.isSynthetic);
+  const synthReports = reports.filter((r) => r.isSynthetic);
+  const activeDevices = new Set(reports.map((r) => r.device_hash)).size;
+  const communityCells = new Set(recs.filter((r) => r.confidence === 'community').map((r) => r.cell_id)).size;
+
+  const daysMap = new Map();
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    daysMap.set(key, { date: key.slice(5), real: 0, synthetic: 0 });
+  }
+  for (const r of reports) {
+    const key = new Date(r.reported_at).toISOString().slice(0, 10);
+    if (daysMap.has(key)) {
+      const entry = daysMap.get(key);
+      if (r.isSynthetic) entry.synthetic += 1;
+      else entry.real += 1;
+    }
+  }
+  const areaSeries = Array.from(daysMap.values());
+  const sparkTotal = areaSeries.slice(-10).map((d) => ({ v: d.real + d.synthetic }));
+  const sparkReal = areaSeries.slice(-10).map((d) => ({ v: d.real }));
+
+  const donutData = [
+    { name: 'Real', value: realReports.length, color: 'var(--color-community)' },
+    { name: 'Test (Synthetic)', value: synthReports.length, color: 'var(--color-test)' },
+  ];
+
+  const recentFeed = reports.slice(0, 8);
 
   if (loading) {
     return (
-      <div className={styles.loadingWrap}>
-        <div className="spinner" />
-        <span className={styles.loadingText}>Loading Ocean Connect analytics...</span>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 20 }}>
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="ds-skeleton" style={{ height: 112 }} />
+        ))}
       </div>
     );
   }
 
-  const monthlyData = MONTHS.map((m, i) => {
-    const found = catchData?.monthlyStats?.find(s => s._id?.month === i + 1);
-    return { month: m, earnings: found?.totalEarnings || 0, catches: found?.catchCount || 0 };
-  });
-
-  const stats = [
-    { label: 'Fishermen', value: overview?.fishermen?.total || 0, icon: '🎣', color: '#0066cc', bg: '#eff6ff', border: '#bfdbfe' },
-    { label: 'Officers', value: overview?.officers?.total || 0, icon: '🎖️', color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
-    { label: 'Active Boats', value: overview?.boats?.total || 0, icon: '⛵', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
-    { label: 'Total Catches', value: overview?.catches?.total || 0, icon: '🐟', color: '#0284c7', bg: '#f0f9ff', border: '#bae6fd' },
-    { label: 'SOS Pending', value: overview?.sos?.pending || 0, icon: '🆘', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
-    { label: 'Open Complaints', value: overview?.complaints?.open || 0, icon: '📋', color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
-  ];
-
   return (
-    <div className={styles.container}>
-      <div className={styles.headerRow}>
-        <div>
-          <h2 className={styles.title}>Dashboard Overview</h2>
-          <p className={styles.subtitle}>Ocean Connect – Marine & Fisheries Management Platform</p>
-        </div>
-        <button className="btn btn-ghost btn-sm" onClick={loadData}>↻ Refresh Stats</button>
-      </div>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       {error && (
-        <div className="alert-banner alert-error" style={{ marginBottom: 20 }}>
-          <span>⚠️ {error}</span>
-          <button className="btn btn-sm btn-ghost" onClick={loadData} style={{ marginLeft: 'auto' }}>Retry</button>
+        <div
+          className="ds-card"
+          style={{
+            borderColor: 'var(--color-danger)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--color-danger)' }}>
+            <AlertCircle size={18} />
+            <span>{error} ({errorAt})</span>
+          </div>
+          <button className="ds-btn" onClick={loadData}>
+            <RefreshCw size={14} /> Retry
+          </button>
         </div>
       )}
 
-      {/* Weather Strip */}
-      {weather && (
-        <div className={styles.weatherStrip}>
-          <div className={styles.weatherItem}>
-            <span className={styles.weatherIcon}>🌦️</span>
-            <div>
-              <div className={styles.weatherLabel}>Coastal Weather</div>
-              <div className={styles.weatherVal}>
-                {Math.round(weather.temperature ?? weather.temp ?? 28)}°C · {weather.condition || 'Clear Sky'}
-              </div>
-            </div>
-          </div>
-          <div className={styles.weatherDivider} />
-          <div className={styles.weatherItem}>
-            <span className={styles.weatherIcon}>💨</span>
-            <div>
-              <div className={styles.weatherLabel}>Wind Speed</div>
-              <div className={styles.weatherVal}>{weather.windSpeed ?? weather.wind_speed ?? 5.2} km/h</div>
-            </div>
-          </div>
-          <div className={styles.weatherDivider} />
-          <div className={styles.weatherItem}>
-            <span className={styles.weatherIcon}>💧</span>
-            <div>
-              <div className={styles.weatherLabel}>Humidity</div>
-              <div className={styles.weatherVal}>{weather.humidity ?? 78}%</div>
-            </div>
-          </div>
-          <div className={styles.weatherDivider} />
-          <div className={styles.weatherItem}>
-            <span className={styles.weatherIcon}>👁️</span>
-            <div>
-              <div className={styles.weatherLabel}>Visibility</div>
-              <div className={styles.weatherVal}>{(weather.visibility ?? 10000) / 1000} km</div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Stats Grid */}
-      <div className={styles.statsGrid}>
-        {stats.map(s => (
-          <div key={s.label} className={styles.statCard} style={{ borderColor: s.border }}>
-            <div className={styles.statIcon} style={{ background: s.bg, color: s.color }}>
-              {s.icon}
-            </div>
-            <div className={styles.statValue} style={{ color: s.color }}>
-              {s.value.toLocaleString()}
-            </div>
-            <div className={styles.statLabel}>{s.label}</div>
-          </div>
-        ))}
+      {/* 4 KPI Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 20 }}>
+        <KpiCard
+          label="Total Catch Reports"
+          value={totalReports.toLocaleString()}
+          delta="30-day window"
+          Icon={Fish}
+          sparkData={sparkTotal}
+          colorVar="var(--color-accent)"
+        />
+        <KpiCard
+          label="Real Reports"
+          value={realReports.length.toLocaleString()}
+          delta={`${totalReports ? Math.round((realReports.length / totalReports) * 100) : 0}% of total`}
+          Icon={CheckCircle2}
+          sparkData={sparkReal}
+          colorVar="var(--color-community)"
+        />
+        <KpiCard
+          label="Active Devices"
+          value={activeDevices.toLocaleString()}
+          delta="Unique hashed devices"
+          Icon={Anchor}
+          sparkData={sparkTotal}
+          colorVar="var(--color-accent)"
+        />
+        <KpiCard
+          label="Community Confidence Cells"
+          value={communityCells.toLocaleString()}
+          delta={`Out of ${dataHealth.cellCount || 0} active cells`}
+          Icon={ShieldCheck}
+          sparkData={sparkReal}
+          colorVar="var(--color-community)"
+        />
       </div>
 
       {/* Charts Row */}
-      <div className={styles.chartsRow}>
-        {/* Monthly Earnings */}
-        <div className={styles.chartCard}>
-          <div className={styles.chartHeader}>
-            <h3 className={styles.chartTitle}>Monthly Catch Revenue ({new Date().getFullYear()})</h3>
-            <span className={styles.chartBadge}>₹ In Rupees</span>
+      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
+        <div className="ds-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <h3 style={{ fontSize: 16 }}>Reports Per Day (Last 30 Days)</h3>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <StatusChip variant="community" label="Real" />
+              <StatusChip variant="test" label="Synthetic" />
+            </div>
           </div>
-          <ResponsiveContainer width="100%" height={240}>
-            <BarChart data={monthlyData} margin={{ left: -10, top: 10, bottom: 0, right: 10 }}>
-              <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `₹${(v / 1000).toFixed(0)}k`} />
-              <Tooltip
-                formatter={v => [`₹${v.toLocaleString()}`, 'Earnings']}
-                contentStyle={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 10,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                  color: '#0f172a',
-                  fontWeight: 600,
-                }}
-              />
-              <Bar dataKey="earnings" radius={[6, 6, 0, 0]}>
-                {monthlyData.map((_, i) => (
-                  <Cell key={i} fill={i % 2 === 0 ? '#0066cc' : '#0284c7'} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
+          <div style={{ height: 260 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={areaSeries}>
+                <XAxis dataKey="date" tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: 'var(--color-text-muted)', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--color-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 8,
+                    color: 'var(--color-text)',
+                  }}
+                />
+                <Area type="monotone" dataKey="real" stroke="#3CCB9A" fill="#3CCB9A" fillOpacity={0.25} name="Real" />
+                <Area type="monotone" dataKey="synthetic" stroke="#A994F5" fill="#A994F5" fillOpacity={0.25} name="Synthetic" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
 
-        {/* Catches Line */}
-        <div className={styles.chartCard}>
-          <div className={styles.chartHeader}>
-            <h3 className={styles.chartTitle}>Monthly Catch Activity Count</h3>
-            <span className={styles.chartBadge}>Reports</span>
+        {/* Donut Chart */}
+        <div className="ds-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <h3 style={{ fontSize: 16 }}>Real vs Synthetic Share</h3>
+          <div style={{ height: 210, position: 'relative' }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={donutData}
+                  dataKey="value"
+                  innerRadius={58}
+                  outerRadius={82}
+                  paddingAngle={2}
+                >
+                  {donutData.map((entry, idx) => (
+                    <Cell key={idx} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{
+                    background: 'var(--color-surface)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 8,
+                    color: 'var(--color-text)',
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                pointerEvents: 'none',
+              }}
+            >
+              <span className="tabular" style={{ fontSize: 24, fontWeight: 600 }}>{totalReports}</span>
+              <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>Total</span>
+            </div>
           </div>
-          <ResponsiveContainer width="100%" height={240}>
-            <LineChart data={monthlyData} margin={{ left: -10, top: 10, bottom: 0, right: 10 }}>
-              <XAxis dataKey="month" tick={{ fill: '#64748b', fontSize: 12, fontWeight: 500 }} axisLine={{ stroke: '#e2e8f0' }} tickLine={false} />
-              <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip
-                formatter={v => [v, 'Catches']}
-                contentStyle={{
-                  background: '#ffffff',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 10,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-                  color: '#0f172a',
-                  fontWeight: 600,
-                }}
-              />
-              <Line
-                type="monotone"
-                dataKey="catches"
-                stroke="#059669"
-                strokeWidth={3}
-                dot={{ fill: '#059669', r: 4, strokeWidth: 2, stroke: '#ffffff' }}
-                activeDot={{ r: 6, fill: '#059669' }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+          <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 13 }}>
+            <span className="tabular">Real: <strong>{realReports.length}</strong></span>
+            <span className="tabular">Test: <strong>{synthReports.length}</strong></span>
+          </div>
         </div>
       </div>
 
-      {/* SOS Status + Top Species */}
-      <div className={styles.bottomRow}>
-        <div className={styles.chartCard}>
-          <h3 className={styles.chartTitle}>🆘 Emergency Distribution by Type</h3>
-          {sosData?.byType?.length ? (
-            <div className={styles.barList}>
-              {sosData.byType.map(s => (
-                <div key={s._id || 'other'} className={styles.barItem}>
-                  <span className={styles.barLabel}>{s._id || 'Other'}</span>
-                  <div className={styles.barTrack}>
-                    <div
-                      className={styles.barFill}
-                      style={{
-                        width: `${Math.min((s.count / Math.max(...sosData.byType.map(x => x.count), 1)) * 100, 100)}%`,
-                      }}
-                    />
+      {/* Live Activity Feed */}
+      <div className="ds-card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <h3 style={{ fontSize: 16 }}>Live Activity Feed (Recent Syncs & Flags)</h3>
+          <button className="ds-btn" onClick={loadData}>
+            <RefreshCw size={14} /> Refresh
+          </button>
+        </div>
+        {recentFeed.length === 0 ? (
+          <p style={{ color: 'var(--color-text-muted)', fontSize: 14 }}>No recent catch report activity.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {recentFeed.map((r) => (
+              <div
+                key={r.uuid}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '10px 14px',
+                  borderRadius: 6,
+                  background: 'var(--color-surface-2)',
+                  border: '1px solid var(--color-border)',
+                  gap: 12,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  {r.status === 'flagged' ? (
+                    <Flag size={16} color="var(--color-danger)" />
+                  ) : (
+                    <Fish size={16} color="var(--color-accent)" />
+                  )}
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 500 }}>
+                      {r.species} · <span className="tabular">{r.quantity_kg} kg</span> in Cell <span className="tabular">{r.cell_id}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
+                      Synced {new Date(r.synced_at || r.reported_at).toLocaleString()}
+                    </div>
                   </div>
-                  <span className={styles.barValue}>{s.count}</span>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.empty}>No emergency SOS records logged.</p>
-          )}
-        </div>
-
-        <div className={styles.chartCard}>
-          <h3 className={styles.chartTitle}>🐟 Top Species Volume Recorded</h3>
-          {catchData?.topSpecies?.length ? (
-            <div className={styles.speciesList}>
-              {catchData.topSpecies.slice(0, 7).map((s, i) => (
-                <div key={s._id || i} className={styles.speciesItem}>
-                  <span className={styles.speciesRank}>#{i + 1}</span>
-                  <span className={styles.speciesName}>{s._id}</span>
-                  <span className={styles.speciesWeight}>{(s.totalWeight || 0).toLocaleString()} kg</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {r.isSynthetic && <StatusChip variant="test" label="Test" />}
+                  {r.status === 'flagged' ? (
+                    <StatusChip variant="danger" label="Flagged" />
+                  ) : (
+                    <StatusChip variant="community" label="Valid" />
+                  )}
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.empty}>No species catch data logged yet.</p>
-          )}
-        </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

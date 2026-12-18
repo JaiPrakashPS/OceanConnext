@@ -250,5 +250,102 @@ export const initDatabase = async () => {
     );
   `);
 
+  // Border consent cache
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS border_consent_cache (
+      fisherman_id TEXT PRIMARY KEY NOT NULL,
+      enabled INTEGER DEFAULT 0,
+      consent_given_at TEXT,
+      consent_withdrawn_at TEXT,
+      consent_text_version TEXT DEFAULT 'v1.0',
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+  `);
+
+  // Offline IMBL trips
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS trips_offline (
+      trip_id TEXT PRIMARY KEY NOT NULL,
+      fisherman_id TEXT NOT NULL,
+      boat_id TEXT,
+      boundary_version TEXT NOT NULL,
+      started_at TEXT NOT NULL,
+      ended_at TEXT,
+      sync_status TEXT DEFAULT 'pending',
+      last_synced_at TEXT
+    );
+  `);
+
+  // Offline trip positions
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS trip_positions_offline (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trip_id TEXT NOT NULL,
+      t TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      acc REAL,
+      side TEXT DEFAULT 'IN',
+      dist_km REAL,
+      low_accuracy INTEGER DEFAULT 0,
+      synced INTEGER DEFAULT 0
+    );
+  `);
+
+  // Offline trip alerts
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS trip_alerts_offline (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      trip_id TEXT NOT NULL,
+      t TEXT NOT NULL,
+      level TEXT NOT NULL,
+      lat REAL NOT NULL,
+      lng REAL NOT NULL,
+      acknowledged INTEGER DEFAULT 0,
+      synced INTEGER DEFAULT 0
+    );
+  `);
+
+  // Community catch reports offline queue (UUID-keyed)
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS catch_reports_offline (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      device_hash TEXT NOT NULL,
+      boat_id TEXT,
+      species TEXT NOT NULL,
+      quantity_kg REAL NOT NULL,
+      gear TEXT NOT NULL,
+      trip_hours REAL NOT NULL,
+      lat REAL NOT NULL,
+      lon REAL NOT NULL,
+      gps_accuracy_m REAL,
+      reported_at TEXT NOT NULL,
+      sync_status TEXT DEFAULT 'pending',
+      error_message TEXT
+    );
+  `);
+
+  // Cached grid cell recommendations for offline use
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS recommendations_cache (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cell_id TEXT NOT NULL,
+      center_lat REAL NOT NULL,
+      center_lon REAL NOT NULL,
+      species TEXT NOT NULL,
+      catch_per_hour_kg REAL NOT NULL,
+      real_trips INTEGER DEFAULT 0,
+      real_devices INTEGER DEFAULT 0,
+      synthetic_weight REAL DEFAULT 0,
+      satellite_flag INTEGER DEFAULT 0,
+      data_window_start TEXT,
+      data_window_end TEXT,
+      confidence TEXT DEFAULT 'limited',
+      border_suppressed INTEGER DEFAULT 0,
+      border_distance_km REAL,
+      computed_at TEXT
+    );
+  `);
+
   console.log('✅ SQLite database initialized');
 };

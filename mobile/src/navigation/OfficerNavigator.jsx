@@ -18,6 +18,8 @@ import AnalyticsScreen from '../screens/officer/AnalyticsScreen';
 import CatchMonitorScreen from '../screens/officer/CatchMonitorScreen';
 import FishingZonesScreen from '../screens/officer/FishingZonesScreen';
 import MapViewScreen from '../screens/officer/MapViewScreen';
+import CrewStatusScreen from '../screens/officer/CrewStatusScreen';
+import FishingZoneScreen from '../screens/fisherman/FishingZoneScreen';
 import ProfileScreen from '../screens/fisherman/ProfileScreen';
 
 const Tab = createBottomTabNavigator();
@@ -32,6 +34,8 @@ function DashboardStack() {
       <Stack.Screen name="CatchMonitor" component={CatchMonitorScreen} />
       <Stack.Screen name="FishingZones" component={FishingZonesScreen} />
       <Stack.Screen name="MapView" component={MapViewScreen} />
+      <Stack.Screen name="CrewStatus" component={CrewStatusScreen} />
+      <Stack.Screen name="FishRecommendations" component={FishingZoneScreen} />
       <Stack.Screen name="Analytics" component={AnalyticsScreen} />
     </Stack.Navigator>
   );

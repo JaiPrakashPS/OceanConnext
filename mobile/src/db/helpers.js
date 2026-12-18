@@ -37,6 +37,26 @@ export const createLocalUser = ({ name, email, password, phone, role = 'fisherma
   return getLocalUser(id);
 };
 
+export const upsertLocalUser = ({ id, name, email, password, phone, role = 'fisherman', preferredLanguage = 'ta' }) => {
+  if (role !== 'fisherman' && role !== 'officer') return null;
+  const normalizedEmail = email.trim().toLowerCase();
+  const userId = String(id);
+  getDatabase().runSync(
+    `INSERT INTO users (id, name, email, password, phone, role, preferred_language, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1)
+     ON CONFLICT(email) DO UPDATE SET
+       id = excluded.id,
+       name = excluded.name,
+       password = excluded.password,
+       phone = excluded.phone,
+       role = excluded.role,
+       preferred_language = excluded.preferred_language,
+       is_active = 1`,
+    [userId, name.trim(), normalizedEmail, password, phone?.trim() || null, role, preferredLanguage]
+  );
+  return getLocalUser(userId);
+};
+
 export const resetLocalPassword = (email, password) => {
   const result = getDatabase().runSync(
     `UPDATE users SET password = ? WHERE email = ? COLLATE NOCASE AND is_active = 1`,
@@ -390,4 +410,209 @@ export const cacheBoats = (boats) => {
 export const getCachedBoats = () => {
   const db = getDatabase();
   return db.getAllSync(`SELECT * FROM boats_cache`);
+};
+
+
+// ─── Border Consent & Offline Trips ─────────────────────────────────────────
+
+export const saveLocalBorderConsent = (fishermanId, consent) => {
+  const db = getDatabase();
+  db.runSync(
+    `INSERT OR REPLACE INTO border_consent_cache
+      (fisherman_id, enabled, consent_given_at, consent_withdrawn_at, consent_text_version, updated_at)
+     VALUES (?, ?, ?, ?, ?, datetime('now'))`,
+    [
+      String(fishermanId),
+      consent.enabled ? 1 : 0,
+      consent.consentGivenAt || null,
+      consent.consentWithdrawnAt || null,
+      consent.consentTextVersion || 'v1.0',
+    ]
+  );
+};
+
+export const getLocalBorderConsent = (fishermanId) => {
+  const db = getDatabase();
+  const row = db.getFirstSync(
+    `SELECT * FROM border_consent_cache WHERE fisherman_id = ?`,
+    [String(fishermanId)]
+  );
+  if (!row) return null;
+  return {
+    fishermanId: row.fisherman_id,
+    enabled: row.enabled === 1,
+    consentGivenAt: row.consent_given_at,
+    consentWithdrawnAt: row.consent_withdrawn_at,
+    consentTextVersion: row.consent_text_version,
+  };
+};
+
+export const createOfflineTrip = ({ tripId, fishermanId, boatId, boundaryVersion, startedAt }) => {
+  const db = getDatabase();
+  db.runSync(
+    `INSERT OR REPLACE INTO trips_offline
+      (trip_id, fisherman_id, boat_id, boundary_version, started_at, ended_at, sync_status)
+     VALUES (?, ?, ?, ?, ?, NULL, 'pending')`,
+    [tripId, String(fishermanId), boatId ? String(boatId) : null, boundaryVersion, startedAt]
+  );
+};
+
+export const endOfflineTrip = (tripId, endedAt = new Date().toISOString()) => {
+  const db = getDatabase();
+  db.runSync(
+    `UPDATE trips_offline SET ended_at = ?, sync_status = 'pending' WHERE trip_id = ?`,
+    [endedAt, tripId]
+  );
+};
+
+export const getActiveOfflineTrip = (fishermanId) => {
+  const db = getDatabase();
+  return db.getFirstSync(
+    `SELECT * FROM trips_offline WHERE fisherman_id = ? AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1`,
+    [String(fishermanId)]
+  );
+};
+
+export const appendTripPosition = (tripId, pos) => {
+  const db = getDatabase();
+  db.runSync(
+    `INSERT INTO trip_positions_offline (trip_id, t, lat, lng, acc, side, dist_km, low_accuracy, synced)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+    [tripId, pos.t, pos.lat, pos.lng, pos.acc ?? null, pos.side || 'IN', pos.distKm ?? null, pos.lowAccuracy ? 1 : 0]
+  );
+  db.runSync(`UPDATE trips_offline SET sync_status = 'pending' WHERE trip_id = ?`, [tripId]);
+};
+
+export const appendTripAlert = (tripId, alert) => {
+  const db = getDatabase();
+  db.runSync(
+    `INSERT INTO trip_alerts_offline (trip_id, t, level, lat, lng, acknowledged, synced)
+     VALUES (?, ?, ?, ?, ?, 0, 0)`,
+    [tripId, alert.t, alert.level, alert.lat, alert.lng]
+  );
+  db.runSync(`UPDATE trips_offline SET sync_status = 'pending' WHERE trip_id = ?`, [tripId]);
+};
+
+export const getTripDetailsOffline = (tripId) => {
+  const db = getDatabase();
+  const trip = db.getFirstSync(`SELECT * FROM trips_offline WHERE trip_id = ?`, [tripId]);
+  if (!trip) return null;
+  const positions = db.getAllSync(
+    `SELECT * FROM trip_positions_offline WHERE trip_id = ? ORDER BY id DESC LIMIT 100`,
+    [tripId]
+  );
+  const alerts = db.getAllSync(
+    `SELECT * FROM trip_alerts_offline WHERE trip_id = ? ORDER BY id DESC LIMIT 50`,
+    [tripId]
+  );
+  return { trip, positions, alerts };
+};
+
+export const getPendingTripsForSync = () => {
+  const db = getDatabase();
+  const trips = db.getAllSync(`SELECT * FROM trips_offline WHERE sync_status = 'pending'`);
+  return trips.map((trip) => {
+    const positions = db.getAllSync(
+      `SELECT * FROM trip_positions_offline WHERE trip_id = ? AND synced = 0`,
+      [trip.trip_id]
+    );
+    const alerts = db.getAllSync(
+      `SELECT * FROM trip_alerts_offline WHERE trip_id = ? AND synced = 0`,
+      [trip.trip_id]
+    );
+    return { trip, positions, alerts };
+  });
+};
+
+export const markTripDataSynced = (tripId, maxPosId, maxAlertId) => {
+  const db = getDatabase();
+  if (maxPosId) {
+    db.runSync(`UPDATE trip_positions_offline SET synced = 1 WHERE trip_id = ? AND id <= ?`, [tripId, maxPosId]);
+  }
+  if (maxAlertId) {
+    db.runSync(`UPDATE trip_alerts_offline SET synced = 1 WHERE trip_id = ? AND id <= ?`, [tripId, maxAlertId]);
+  }
+  db.runSync(
+    `UPDATE trips_offline SET sync_status = 'synced', last_synced_at = datetime('now') WHERE trip_id = ?`,
+    [tripId]
+  );
+};
+
+
+// ─── Community Catch Reports & Recommendations Cache ────────────────────────
+
+export const saveCatchReportOffline = (report) => {
+  const db = getDatabase();
+  db.runSync(
+    `INSERT OR REPLACE INTO catch_reports_offline
+      (uuid, device_hash, boat_id, species, quantity_kg, gear, trip_hours, lat, lon, gps_accuracy_m, reported_at, sync_status, error_message)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL)`,
+    [
+      report.uuid,
+      report.device_hash,
+      report.boat_id ? String(report.boat_id) : null,
+      report.species,
+      report.quantity_kg,
+      report.gear || 'gill_net',
+      report.trip_hours,
+      report.lat,
+      report.lon,
+      report.gps_accuracy_m ?? null,
+      report.reported_at || new Date().toISOString(),
+    ]
+  );
+};
+
+export const getPendingCatchReports = () => {
+  const db = getDatabase();
+  return db.getAllSync(`SELECT * FROM catch_reports_offline WHERE sync_status IN ('pending', 'failed') ORDER BY reported_at ASC`);
+};
+
+export const markCatchReportSynced = (uuid) => {
+  const db = getDatabase();
+  db.runSync(`UPDATE catch_reports_offline SET sync_status = 'synced', error_message = NULL WHERE uuid = ?`, [uuid]);
+};
+
+export const markCatchReportFailed = (uuid, errorMsg) => {
+  const db = getDatabase();
+  db.runSync(`UPDATE catch_reports_offline SET sync_status = 'failed', error_message = ? WHERE uuid = ?`, [errorMsg || 'Sync error', uuid]);
+};
+
+export const cacheRecommendations = (recs = []) => {
+  const db = getDatabase();
+  db.runSync(`DELETE FROM recommendations_cache`);
+  for (const r of recs) {
+    db.runSync(
+      `INSERT INTO recommendations_cache
+        (cell_id, center_lat, center_lon, species, catch_per_hour_kg, real_trips, real_devices, synthetic_weight, satellite_flag, data_window_start, data_window_end, confidence, border_suppressed, border_distance_km, computed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r.cell_id,
+        r.center_lat,
+        r.center_lon,
+        r.species,
+        r.catch_per_hour_kg,
+        r.real_trips || 0,
+        r.real_devices || 0,
+        r.synthetic_weight || 0,
+        r.satellite_flag ? 1 : 0,
+        r.data_window_start || null,
+        r.data_window_end || null,
+        r.confidence || 'limited',
+        r.border_suppressed ? 1 : 0,
+        r.border_distance_km ?? null,
+        r.computed_at || null,
+      ]
+    );
+  }
+};
+
+export const getCachedRecommendations = () => {
+  const db = getDatabase();
+  const rows = db.getAllSync(`SELECT * FROM recommendations_cache ORDER BY catch_per_hour_kg DESC`);
+  return rows.map((r) => ({
+    ...r,
+    satellite_flag: r.satellite_flag === 1,
+    border_suppressed: r.border_suppressed === 1,
+  }));
 };

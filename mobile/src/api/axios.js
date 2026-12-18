@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../constants/api';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 2500,
+  timeout: 5000,
   headers: { 'Content-Type': 'application/json' },
 });
 

@@ -12,3 +12,4 @@ ios/
 *.keystore
 google-services.json
 GoogleService-Info.plist
+storage/boundary

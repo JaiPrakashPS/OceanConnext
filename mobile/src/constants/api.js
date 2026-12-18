@@ -1,6 +1,20 @@
-// Your machine's Wi-Fi IP — both PC and phone must be on the same network
-// Run `ipconfig` to find your IPv4 address if this changes
-export const API_BASE_URL = 'http://10.99.226.123:5000/api/v1';
+import { NativeModules } from 'react-native';
+
+// Automatically derive the PC's LAN IP from Expo Metro's bundle URL so Wi-Fi IP changes work automatically
+const getMetroHost = () => {
+  try {
+    const scriptURL = NativeModules?.SourceCode?.scriptURL;
+    if (scriptURL) {
+      const match = scriptURL.match(/^https?:\/\/([^/:]+)/);
+      if (match && match[1] && match[1] !== 'localhost' && match[1] !== '127.0.0.1') {
+        return match[1];
+      }
+    }
+  } catch (_) {}
+  return '10.114.182.123';
+};
+
+export const API_BASE_URL = `http://${getMetroHost()}:5000/api/v1`;
 
 export const ENDPOINTS = {
   // Auth
@@ -58,6 +72,23 @@ export const ENDPOINTS = {
   // Analytics
   ANALYTICS_OVERVIEW: '/analytics/overview',
   ANALYTICS_CATCHES: '/analytics/catches',
+
+  // Offline IMBL Border Alert & Trips
+  BOUNDARY_MANIFEST: '/boundary/manifest',
+  BOUNDARY_FILE: (version, name) => `/boundary/files/${version}/${name}`,
+  CONSENT_FISHERMAN: (id) => `/consent/fisherman/${id}`,
+  CONSENT_ENABLE: (id) => `/consent/fisherman/${id}/enable`,
+  TRIPS_START: '/trips/start',
+  TRIPS_SYNC: '/trips/sync',
+  TRIPS_MY: '/trips/my',
+  TRIPS_BOAT_STATUS: (boatId) => `/trips/boat/${boatId}/status`,
+
+  // Community Catch Recommendations
+  RECOMMENDATIONS: '/recommendations',
+  RECOMMENDATIONS_FILE: '/recommendations/file',
+  FEEDBACK: '/feedback',
+  BOAT_CATCHES: (boatId) => `/boat/${boatId}/catches`,
+  CATCH_FLAG: (uuid) => `/catches/${uuid}`,
   ANALYTICS_SOS: '/analytics/sos',
   ANALYTICS_INCIDENTS: '/analytics/incidents',
 

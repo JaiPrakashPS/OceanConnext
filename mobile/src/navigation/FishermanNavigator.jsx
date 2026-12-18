@@ -23,6 +23,9 @@ import NearbyBoatsScreen from '../screens/fisherman/NearbyBoatsScreen';
 import RevenueScreen from '../screens/fisherman/RevenueScreen';
 import ProfileScreen from '../screens/fisherman/ProfileScreen';
 import NotificationsScreen from '../screens/fisherman/NotificationsScreen';
+import BorderConsentScreen from '../screens/fisherman/BorderConsentScreen';
+import TripStartScreen from '../screens/fisherman/TripStartScreen';
+import BorderMapScreen from '../screens/fisherman/BorderMapScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -36,6 +39,9 @@ function HomeStack() {
       <Stack.Screen name="Schemes" component={SchemesScreen} />
       <Stack.Screen name="License" component={LicenseScreen} />
       <Stack.Screen name="NearbyBoats" component={NearbyBoatsScreen} />
+      <Stack.Screen name="BorderConsent" component={BorderConsentScreen} />
+      <Stack.Screen name="TripStart" component={TripStartScreen} />
+      <Stack.Screen name="BorderMap" component={BorderMapScreen} />
     </Stack.Navigator>
   );
 }
@@ -56,6 +62,9 @@ function MapStack() {
       <Stack.Screen name="FishingZone" component={FishingZoneScreen} />
       <Stack.Screen name="Compass" component={CompassScreen} />
       <Stack.Screen name="OfflineMaps" component={OfflineMapsScreen} />
+      <Stack.Screen name="BorderConsent" component={BorderConsentScreen} />
+      <Stack.Screen name="TripStart" component={TripStartScreen} />
+      <Stack.Screen name="BorderMap" component={BorderMapScreen} />
     </Stack.Navigator>
   );
 }

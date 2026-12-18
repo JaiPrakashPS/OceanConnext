@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, RefreshControl, ActivityIndicator } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, StyleSheet, TextInput, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import api from '../../api/axios';
@@ -18,23 +18,50 @@ export default function CatchMonitorScreen({ navigation }) {
 
   const load = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
-    const local = getAllCatches(100).filter((item) =>
-      !search || item.species.toLowerCase().includes(search.toLowerCase())
-    );
-    setCatches(local.map((item) => ({
-      ...item,
-      _id: `local-catch-${item.local_id}`,
-      catchDate: item.catch_date,
-      weightUnit: item.weight_unit,
-    })));
-    setStats({
-      totalWeight: local.reduce((sum, item) => sum + (item.weight || 0), 0),
-      totalEarnings: local.reduce((sum, item) => sum + (item.earnings || 0), 0),
-      count: local.length,
-    });
-    setLoading(false);
-    setRefreshing(false);
+    try {
+      const res = await api.get(ENDPOINTS.BOAT_CATCHES('all'));
+      const list = (res.data?.data || []).filter(
+        (item) => !search || item.species?.toLowerCase().includes(search.toLowerCase())
+      );
+      setCatches(list);
+      setStats({
+        totalWeight: list.reduce((sum, item) => sum + (item.quantity_kg || 0), 0),
+        totalEarnings: list.filter((i) => i.status === 'flagged').length,
+        count: list.length,
+      });
+    } catch (_) {
+      const local = getAllCatches(100).filter((item) =>
+        !search || item.species.toLowerCase().includes(search.toLowerCase())
+      );
+      setCatches(local.map((item) => ({
+        ...item,
+        _id: `local-catch-${item.local_id}`,
+        quantity_kg: item.weight,
+        reported_at: item.catch_date,
+      })));
+      setStats({
+        totalWeight: local.reduce((sum, item) => sum + (item.weight || 0), 0),
+        totalEarnings: 0,
+        count: local.length,
+      });
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
   }, [search]);
+
+  const handleFlag = async (item) => {
+    if (!item.uuid) return;
+    const nextStatus = item.status === 'flagged' ? 'valid' : 'flagged';
+    try {
+      await api.patch(ENDPOINTS.CATCH_FLAG(item.uuid), { status: nextStatus });
+      setCatches((prev) =>
+        prev.map((c) => (c.uuid === item.uuid ? { ...c, status: nextStatus } : c))
+      );
+    } catch (err) {
+      Alert.alert('Error', err?.response?.data?.message || 'Unable to update report status.');
+    }
+  };
 
   useEffect(() => { load(); }, []);
 
@@ -46,21 +73,43 @@ export default function CatchMonitorScreen({ navigation }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.species}>{item.species}</Text>
-          <Text style={styles.fisherman}>{item.fishermenId?.name || (lang === 'ta' ? 'அறியப்படாத மீனவர்' : 'Unknown fisherman')}</Text>
+          <Text style={styles.fisherman}>
+            {item.fisherman_id?.name || item.fishermenId?.name || (lang === 'ta' ? 'அறியப்படாத மீனவர்' : 'Crew Member')}
+          </Text>
         </View>
         <View style={styles.statsCol}>
-          <Text style={styles.weight}>{item.weight} kg</Text>
-          <Text style={styles.earnings}>₹{item.earnings?.toLocaleString()}</Text>
+          <Text style={styles.weight}>{item.quantity_kg ?? item.weight} kg</Text>
+          <Text style={styles.earnings}>
+            {item.trip_hours ? `${item.trip_hours}h • ${item.gear || ''}` : ''}
+          </Text>
         </View>
       </View>
-      <View style={styles.metaRow}>
-        <Ionicons name="calendar-outline" size={12} color={COLORS.textMuted} />
-        <Text style={styles.metaText}>{item.catchDate ? new Date(item.catchDate).toLocaleDateString('en-IN') : 'N/A'}</Text>
-        {item.boatId?.name && <>
-          <Text style={styles.metaDot}>·</Text>
-          <Ionicons name="boat-outline" size={12} color={COLORS.textMuted} />
-          <Text style={styles.metaText}>{item.boatId.name}</Text>
-        </>}
+      <View style={[styles.metaRow, { justifyContent: 'space-between' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Ionicons name="calendar-outline" size={12} color={COLORS.textMuted} />
+          <Text style={styles.metaText}>
+            {' '}{(item.reported_at || item.catchDate) ? new Date(item.reported_at || item.catchDate).toLocaleDateString('en-IN') : 'N/A'}
+          </Text>
+          {item.boat_id?.name && <>
+            <Text style={styles.metaDot}>·</Text>
+            <Text style={styles.metaText}>{item.boat_id.name}</Text>
+          </>}
+        </View>
+        {item.uuid && (
+          <TouchableOpacity
+            onPress={() => handleFlag(item)}
+            style={{
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 6,
+              backgroundColor: item.status === 'flagged' ? 'rgba(239,68,68,0.2)' : 'rgba(245,158,11,0.18)',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '700', color: item.status === 'flagged' ? COLORS.danger : COLORS.secondary }}>
+              {item.status === 'flagged' ? 'Flagged (Restore)' : 'Flag Incorrect'}
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
