@@ -10,6 +10,25 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  Bell,
+  Fish,
+  Map,
+  AlertTriangle,
+  Tag,
+  Compass,
+  ShieldCheck,
+  Wind,
+  Droplets,
+  ChevronRight,
+  WifiOff,
+  Award,
+  Sun,
+  Cloud,
+  CloudRain,
+  CloudLightning,
+} from 'lucide-react-native';
 import { useAuth } from '../../store/AuthContext';
 import { useNetwork } from '../../store/NetworkContext';
 import { useLanguage } from '../../store/LanguageContext';
@@ -71,12 +90,12 @@ export default function HomeScreen({ navigation }) {
 
   // ── Quick Actions Localized Labels ──────────────────────────────────────────
   const QUICK_ACTIONS = [
-    { id: 'catch',    label: t('catch.title') || 'Catch Fish',      icon: 'fish',            color: '#0066CC', route: 'CatchRecord'   },
-    { id: 'zones',   label: t('zones.title') || 'Fishing Zones',   icon: 'map',             color: '#10B981', route: 'FishingZones'  },
-    { id: 'sos',     label: t('sos.title') || 'SOS',             icon: 'warning',         color: '#EF4444', route: 'SOS'           },
-    { id: 'market',  label: t('market.title') || 'Market Prices',   icon: 'pricetag',        color: '#F59E0B', route: 'MarketPrices'  },
-    { id: 'compass', label: t('compass.title') || 'Compass',         icon: 'compass',         color: '#8B5CF6', route: 'Compass'       },
-    { id: 'border_alert', label: lang === 'ta' ? 'எல்லை எச்சரிக்கை' : 'Border Alert', icon: 'shield-checkmark', color: '#06B6D4', route: 'TripStart' },
+    { id: 'catch',    label: t('catch.title') || 'Catch Fish',      Icon: Fish,          color: COLORS.oceanBlue, route: 'CatchRecord'   },
+    { id: 'zones',    label: t('zones.title') || 'Fishing Zones',   Icon: Map,           color: COLORS.teal,      route: 'FishingZones'  },
+    { id: 'sos',      label: t('sos.title') || 'SOS',               Icon: AlertTriangle, color: COLORS.danger,    route: 'SOS'           },
+    { id: 'market',   label: t('market.title') || 'Market Prices',  Icon: Tag,           color: COLORS.amber,     route: 'MarketPrices'  },
+    { id: 'compass',  label: t('compass.title') || 'Compass',       Icon: Compass,       color: COLORS.navy,      route: 'Compass'       },
+    { id: 'border_alert', label: lang === 'ta' ? 'எல்லை எச்சரிக்கை' : 'Border Alert', Icon: ShieldCheck, color: COLORS.oceanBlue, route: 'TripStart' },
   ];
 
   // ── Fetch Location ─────────────────────────────────────────────────────────
@@ -207,28 +226,39 @@ export default function HomeScreen({ navigation }) {
   };
 
   const renderHeader = () => (
-    <View style={styles.header}>
-      <View>
-        <Text style={styles.greetingText}>{getGreeting()} 👋</Text>
-        <Text style={styles.userName}>{user?.name || (lang === 'ta' ? 'மீனவர்' : 'Fisherman')}</Text>
+    <LinearGradient colors={[COLORS.navy, COLORS.oceanBlue]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroHeader}>
+      <View style={styles.headerTopRow}>
+        <View>
+          <Text style={styles.brandEyebrow}>OCEANCONNECT MARINE</Text>
+          <Text style={styles.greetingText}>{getGreeting()}</Text>
+          <Text style={styles.userName}>{user?.name || (lang === 'ta' ? 'மீனவர்' : 'Fisherman')}</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.notifBtn}
+          onPress={() => navigation.navigate('Notifications')}
+          activeOpacity={0.75}
+        >
+          <Bell size={22} color="#FFFFFF" />
+          {notifCount > 0 && (
+            <View style={styles.notifBadge}>
+              <Text style={styles.notifBadgeText}>{notifCount}</Text>
+            </View>
+          )}
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity
-        style={styles.notifBtn}
-        onPress={() => navigation.navigate('Notifications')}
-        activeOpacity={0.75}
-      >
-        <Ionicons name="notifications-outline" size={24} color={COLORS.text} />
-        {notifCount > 0 && (
-          <View style={styles.notifBadge}>
-            <Text style={styles.notifBadgeText}>{notifCount}</Text>
-          </View>
-        )}
-      </TouchableOpacity>
-    </View>
+    </LinearGradient>
   );
 
+  const renderWeatherIconLucide = (condition = '') => {
+    const c = condition.toLowerCase();
+    if (c.includes('storm') || c.includes('thunder')) return <CloudLightning size={44} color={COLORS.amber} />;
+    if (c.includes('rain')) return <CloudRain size={44} color={COLORS.oceanBlue} />;
+    if (c.includes('cloud')) return <Cloud size={44} color={COLORS.slate} />;
+    return <Sun size={44} color={COLORS.amber} />;
+  };
+
   const renderWeatherCard = () => (
-    <View style={styles.weatherCard}>
+    <View style={[styles.weatherCard, { marginTop: -24 }]}>
       {weatherLoading ? (
         <ActivityIndicator color={COLORS.primary} size="small" style={{ padding: SPACING.md }} />
       ) : weather ? (
@@ -243,19 +273,15 @@ export default function HomeScreen({ navigation }) {
             </Text>
           </View>
           <View style={styles.weatherRight}>
-            <Ionicons
-              name={getWeatherIcon(weather.condition || weather.description).name}
-              size={52}
-              color={getWeatherIcon(weather.condition || weather.description).color}
-            />
+            {renderWeatherIconLucide(weather.condition || weather.description)}
             <View style={styles.weatherWind}>
-              <Ionicons name="speedometer-outline" size={14} color={COLORS.textMuted} />
+              <Wind size={14} color={COLORS.slate} />
               <Text style={styles.weatherWindText}>
                 {weather.wind_speed ?? weather.windSpeed ?? '--'} km/h
               </Text>
             </View>
             <View style={styles.weatherWind}>
-              <Ionicons name="water-outline" size={14} color={COLORS.textMuted} />
+              <Droplets size={14} color={COLORS.teal} />
               <Text style={styles.weatherWindText}>
                 {weather.humidity ?? '--'}% {lang === 'ta' ? 'ஈரப்பதம்' : 'humidity'}
               </Text>
@@ -272,21 +298,24 @@ export default function HomeScreen({ navigation }) {
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{t('home.quickActions') || 'Quick Actions'}</Text>
       <View style={styles.actionsGrid}>
-        {QUICK_ACTIONS.map((action) => (
-          <TouchableOpacity
-            key={action.id}
-            style={styles.actionCard}
-            onPress={() => handleQuickAction(action.route)}
-            activeOpacity={0.75}
-          >
-            <View style={[styles.actionIconWrap, { backgroundColor: action.color + '22' }]}>
-              <Ionicons name={action.icon} size={26} color={action.color} />
-            </View>
-            <Text style={styles.actionLabel} numberOfLines={2}>
-              {action.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {QUICK_ACTIONS.map((action) => {
+          const IconComp = action.Icon || Compass;
+          return (
+            <TouchableOpacity
+              key={action.id}
+              style={styles.actionCard}
+              onPress={() => handleQuickAction(action.route)}
+              activeOpacity={0.78}
+            >
+              <View style={[styles.actionIconWrap, { backgroundColor: action.color + '18' }]}>
+                <IconComp size={24} color={action.color} strokeWidth={2.1} />
+              </View>
+              <Text style={styles.actionLabel} numberOfLines={2}>
+                {action.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
@@ -441,33 +470,44 @@ const styles = StyleSheet.create({
   },
 
   // Header
-  header: {
+  heroHeader: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.md,
+    paddingBottom: 42,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
+  },
+  headerTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.lg,
-    paddingBottom: SPACING.sm,
+  },
+  brandEyebrow: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    color: COLORS.seaMist,
+    marginBottom: 4,
   },
   greetingText: {
-    fontSize: 14,
-    color: COLORS.textMuted,
+    fontSize: 13,
+    color: '#CBEAF0',
     fontWeight: '500',
     marginBottom: 2,
   },
   userName: {
     fontSize: 22,
-    color: COLORS.text,
+    color: '#FFFFFF',
     fontWeight: '700',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   notifBtn: {
     width: 44,
     height: 44,
-    borderRadius: 22,
-    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255,255,255,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
   },

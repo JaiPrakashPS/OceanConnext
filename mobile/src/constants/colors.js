@@ -1,60 +1,73 @@
-// ─── Brand Colors ───────────────────────────────────────────────────────────
+// ─── OceanConnect Official Marine-Tech Color Palette ─────────────────────────
 export const COLORS = {
-  // Primary palette - deep ocean blues
-  primary: '#0066CC',
-  primaryDark: '#004499',
-  primaryLight: '#3388DD',
-  primaryMuted: '#CCE0F5',
+  // Primary Colors
+  navy: '#073B5C',          // Deep Ocean Navy: main headers, nav bars, important headings
+  oceanBlue: '#087EAD',     // Ocean Blue: primary buttons, links, active indicators
+  teal: '#12A6A6',          // Marine Teal: highlighted info, active status, secondary buttons
 
-  // Secondary - warm amber/gold for fishermen
-  secondary: '#F59E0B',
+  // Aliases for existing screens
+  primary: '#087EAD',
+  primaryDark: '#073B5C',
+  primaryLight: '#12A6A6',
+  primaryMuted: '#DFF3F5',
+  accent: '#12A6A6',
+  accentLight: '#12A6A6',
+
+  // Secondary
+  secondary: '#F4A340',     // Safety Amber
   secondaryDark: '#D97706',
-  secondaryLight: '#FCD34D',
+  secondaryLight: '#FEF3C7',
 
-  // Semantic
-  success: '#10B981',
-  successLight: '#D1FAE5',
-  danger: '#EF4444',
+  // Background Colors
+  iceWhite: '#F4F8FB',      // Ice White: main screen backgrounds
+  pureWhite: '#FFFFFF',     // Pure White: cards, inputs, sheets
+  seaMist: '#DFF3F5',       // Sea Mist: info cards, highlighted panels
+  background: '#F4F8FB',
+  backgroundMid: '#FFFFFF',
+  backgroundLight: '#DFF3F5',
+  surface: '#FFFFFF',
+  surfaceLight: '#DFF3F5',
+
+  // Supporting Colors
+  amber: '#F4A340',
+  success: '#16A36A',
+  successLight: '#DCFCE7',
+  danger: '#E5484D',
   dangerLight: '#FEE2E2',
-  warning: '#F59E0B',
+  warning: '#F4A340',
   warningLight: '#FEF3C7',
-  info: '#3B82F6',
-  infoLight: '#DBEAFE',
+  info: '#087EAD',
+  infoLight: '#DFF3F5',
+  slate: '#64748B',
 
   // SOS emergency
-  sos: '#DC2626',
-  sosDark: '#991B1B',
-  sosGlow: 'rgba(220, 38, 38, 0.3)',
+  sos: '#E5484D',
+  sosDark: '#B91C1C',
+  sosGlow: 'rgba(229, 72, 77, 0.25)',
 
-  // Backgrounds
-  background: '#0A1628',
-  backgroundMid: '#0F2044',
-  backgroundLight: '#1A2F5A',
-  surface: '#162340',
-
-  // Text — both naming styles supported across screens
-  textPrimary: '#F1F5F9',
-  text: '#F1F5F9',          // alias for textPrimary
-  textSecondary: '#94A3B8',
+  // Text
+  textPrimary: '#102A43',
+  text: '#102A43',
+  textSecondary: '#64748B',
   textMuted: '#64748B',
-  textInverse: '#0A1628',
+  textInverse: '#FFFFFF',
 
   // Borders
-  border: '#1E3A5F',
-  borderLight: '#2A4A7F',
+  border: '#E2E8F0',
+  borderLight: '#CBD5E1',
 
   // Map zone safety colors
-  zonesSafe: '#10B981',
-  zonesCaution: '#F59E0B',
-  zonesRestricted: '#EF4444',
-  zonesDanger: '#7C3AED',
+  zonesSafe: '#16A36A',
+  zonesCaution: '#F4A340',
+  zonesRestricted: '#E5484D',
+  zonesDanger: '#E5484D',
 
   // Misc
   white: '#FFFFFF',
   black: '#000000',
   transparent: 'transparent',
-  overlay: 'rgba(0, 0, 0, 0.6)',
-  cardGlass: 'rgba(22, 35, 64, 0.85)',
+  overlay: 'rgba(7, 59, 92, 0.52)',
+  cardGlass: 'rgba(255, 255, 255, 0.94)',
 };
 
 // ─── Spacing ────────────────────────────────────────────────────────────────
@@ -78,15 +91,15 @@ export const RADIUS = {
 
 // ─── Font Sizes ─────────────────────────────────────────────────────────────
 export const FONT_SIZE = {
-  xs: 10,
+  xs: 11,
   sm: 12,
   md: 14,
   base: 16,
   lg: 18,
   xl: 20,
   xxl: 24,
-  xxxl: 30,
-  display: 36,
+  xxxl: 28,
+  display: 34,
 };
 
 // ─── Font Families ──────────────────────────────────────────────────────────
@@ -98,56 +111,55 @@ export const FONTS = {
   tamilBold: 'NotoSansTamil-Bold',
 };
 
-// ─── Shadows ────────────────────────────────────────────────────────────────
-// Both short (sm/md/lg) and long (small/medium) names are supported
+// ─── Subtle Marine Shadows ──────────────────────────────────────────────────
 export const SHADOWS = {
   sm: {
-    shadowColor: '#000',
+    shadowColor: '#073B5C',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.06,
     shadowRadius: 4,
-    elevation: 3,
+    elevation: 2,
   },
-  small: {        // alias for sm
-    shadowColor: '#000',
+  small: {
+    shadowColor: '#073B5C',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.06,
     shadowRadius: 4,
-    elevation: 3,
+    elevation: 2,
   },
   md: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+    shadowColor: '#073B5C',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
     shadowRadius: 8,
-    elevation: 6,
+    elevation: 4,
   },
-  medium: {       // alias for md
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
+  medium: {
+    shadowColor: '#073B5C',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
     shadowRadius: 8,
-    elevation: 6,
+    elevation: 4,
   },
   lg: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowColor: '#073B5C',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    elevation: 7,
   },
   primary: {
-    shadowColor: '#0066CC',
+    shadowColor: '#087EAD',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
   },
   sos: {
-    shadowColor: '#DC2626',
+    shadowColor: '#E5484D',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.6,
-    shadowRadius: 16,
-    elevation: 12,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    elevation: 8,
   },
 };

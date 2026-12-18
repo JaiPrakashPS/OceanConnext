@@ -10,7 +10,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import MapView, { Polygon, Polyline, Marker } from 'react-native-maps';
-import { Ionicons } from '@expo/vector-icons';
+import { RefreshCw, Satellite, AlertTriangle, FlaskConical, AlertCircle, X, ThumbsUp, ThumbsDown } from 'lucide-react-native';
+import { CustomHeader } from '../../components/ui';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../api/axios';
@@ -136,31 +137,29 @@ export default function FishingZoneScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 10 }}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Fish Recommendations</Text>
-          <Text style={styles.headerSub}>
-            {visibleCells.length} grid cells (0.05°) • 30-day weighted
-          </Text>
-        </View>
-        <TouchableOpacity onPress={loadRecommendations} style={[styles.satBtn, { marginRight: 6 }]}>
-          <Ionicons name="refresh" size={16} color={COLORS.text} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={() => setShowSatellite(!showSatellite)} style={styles.satBtn}>
-          <Ionicons name="planet" size={16} color={showSatellite ? '#38BDF8' : COLORS.textMuted} />
-          <Text style={styles.satBtnText}>INCOIS</Text>
-        </TouchableOpacity>
-      </View>
+      <CustomHeader
+        title="Fish Recommendations"
+        subtitle={`${visibleCells.length} grid cells (0.05°) • 30-day weighted`}
+        onBack={() => navigation.goBack()}
+        rightAction={
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity onPress={loadRecommendations} style={styles.satBtn}>
+              <RefreshCw size={15} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setShowSatellite(!showSatellite)} style={styles.satBtn}>
+              <Satellite size={15} color={showSatellite ? COLORS.seaMist : '#94A3B8'} />
+              <Text style={styles.satBtnText}>INCOIS</Text>
+            </TouchableOpacity>
+          </View>
+        }
+      />
 
       {/* R16 Synthetic Data Warning */}
       {hasSynthetic && (
         <View style={styles.synthBanner}>
-          <Ionicons name="flask" size={16} color="#FEF08A" />
+          <FlaskConical size={15} color="#92400E" />
           <Text style={styles.synthBannerText}>Test data, not real catches</Text>
         </View>
       )}
@@ -168,7 +167,7 @@ export default function FishingZoneScreen({ navigation }) {
       {/* Error banner if offline with no cache */}
       {fetchError ? (
         <View style={styles.borderBanner}>
-          <Ionicons name="alert-circle" size={18} color="#fff" />
+          <AlertCircle size={16} color="#fff" />
           <Text style={styles.borderBannerText}>{fetchError}</Text>
         </View>
       ) : null}
@@ -176,7 +175,7 @@ export default function FishingZoneScreen({ navigation }) {
       {/* R12 Phone within 10 km of IMBL Warning */}
       {nearBorderKm !== null && (
         <View style={styles.borderBanner}>
-          <Ionicons name="warning" size={18} color="#fff" />
+          <AlertTriangle size={16} color="#fff" />
           <Text style={styles.borderBannerText}>
             Border Warning: You are {nearBorderKm.toFixed(1)} km from IMBL (&lt; 10 km). Recommendations suppressed near border.
           </Text>
@@ -275,7 +274,7 @@ export default function FishingZoneScreen({ navigation }) {
                 </Text>
               </View>
               <TouchableOpacity onPress={() => setSelectedCell(null)}>
-                <Ionicons name="close-circle" size={24} color={COLORS.textMuted} />
+                <X size={22} color={COLORS.slate} />
               </TouchableOpacity>
             </View>
 
@@ -335,27 +334,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.surface,
+    backgroundColor: 'rgba(255,255,255,0.14)',
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
-  satBtnText: { color: COLORS.text, fontSize: 11, fontWeight: '700' },
+  satBtnText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
   synthBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#713F12',
+    backgroundColor: '#FEF3C7',
     paddingHorizontal: 12,
     paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#FCD34D',
   },
-  synthBannerText: { color: '#FEF08A', fontSize: 12, fontWeight: '700' },
+  synthBannerText: { color: '#92400E', fontSize: 12, fontWeight: '700' },
   borderBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: '#991B1B',
+    backgroundColor: COLORS.danger,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },

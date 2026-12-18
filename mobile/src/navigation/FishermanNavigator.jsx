@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import { Home, Fish, Map, Store, User, AlertTriangle } from 'lucide-react-native';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS, SPACING } from '../constants/colors';
 import { useLanguage } from '../store/LanguageContext';
@@ -93,18 +93,19 @@ export default function FishermanNavigator() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: styles.tabBar,
-        tabBarActiveTintColor: COLORS.secondary,
-        tabBarInactiveTintColor: COLORS.textMuted,
+        tabBarActiveTintColor: COLORS.oceanBlue,
+        tabBarInactiveTintColor: COLORS.slate,
         tabBarLabelStyle: styles.tabLabel,
-        tabBarIcon: ({ color, size, focused }) => {
-          const icons = {
-            Home: focused ? 'home' : 'home-outline',
-            Catch: focused ? 'fish' : 'fish-outline',
-            Map: focused ? 'map' : 'map-outline',
-            Market: focused ? 'storefront' : 'storefront-outline',
-            Profile: focused ? 'person' : 'person-outline',
+        tabBarIcon: ({ color, size }) => {
+          const map = {
+            Home,
+            Catch: Fish,
+            Map,
+            Market: Store,
+            Profile: User,
           };
-          return <Ionicons name={icons[route.name]} size={size} color={color} />;
+          const IconComp = map[route.name] || Home;
+          return <IconComp size={size - 2} color={color} strokeWidth={2.1} />;
         },
       })}
     >
@@ -117,7 +118,7 @@ export default function FishermanNavigator() {
           tabBarLabel: '',
           tabBarIcon: () => (
             <View style={styles.sosTab}>
-              <Ionicons name="alert-circle" size={28} color={COLORS.white} />
+              <AlertTriangle size={24} color={COLORS.white} strokeWidth={2.3} />
             </View>
           ),
         }}

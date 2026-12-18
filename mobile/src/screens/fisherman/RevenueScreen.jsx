@@ -19,24 +19,24 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const THEME = {
-  background: '#0A1628',
-  surface: '#0F2044',
-  primary: '#0066CC',
+  background: '#F4F8FB',
+  surface: '#FFFFFF',
+  primary: '#087EAD',
   secondary: '#F59E0B',
-  text: '#F1F5F9',
+  text: '#102A43',
   textMuted: '#94A3B8',
-  border: '#1E3A5F',
+  border: '#E2E8F0',
   success: '#22C55E',
   danger: '#EF4444',
   card: '#112352',
-  chartGradientFrom: '#0066CC',
+  chartGradientFrom: '#087EAD',
   chartGradientTo: '#003D7A',
 };
 
 const CHART_CONFIG = {
   backgroundColor: THEME.card,
   backgroundGradientFrom: '#112352',
-  backgroundGradientTo: '#0A1628',
+  backgroundGradientTo: '#F4F8FB',
   decimalPlaces: 0,
   color: (opacity = 1) => `rgba(0, 102, 204, ${opacity})`,
   labelColor: (opacity = 1) => `rgba(148, 163, 184, ${opacity})`,
@@ -44,10 +44,10 @@ const CHART_CONFIG = {
   propsForDots: {
     r: '5',
     strokeWidth: '2',
-    stroke: '#0066CC',
+    stroke: '#087EAD',
   },
   propsForBackgroundLines: {
-    stroke: '#1E3A5F',
+    stroke: '#E2E8F0',
     strokeDasharray: '4',
   },
 };
@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#0066CC22',
+    backgroundColor: '#087EAD22',
     alignItems: 'center',
     justifyContent: 'center',
   },

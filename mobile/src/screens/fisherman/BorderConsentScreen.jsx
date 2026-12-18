@@ -9,7 +9,8 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { ShieldCheck, Shield } from 'lucide-react-native';
+import { CustomHeader } from '../../components/ui';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
 import { COLORS, SPACING, RADIUS } from '../../constants/colors';
@@ -85,13 +86,12 @@ export default function BorderConsentScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Border Alert Consent</Text>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomHeader
+        title="Border Alert Consent"
+        subtitle="Opt-in privacy & safety agreement"
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         {loading ? (
@@ -99,11 +99,11 @@ export default function BorderConsentScreen({ navigation }) {
         ) : (
           <>
             <View style={[styles.statusCard, hasActiveConsent ? styles.statusGranted : styles.statusPending]}>
-              <Ionicons
-                name={hasActiveConsent ? 'shield-checkmark' : 'shield-outline'}
-                size={28}
-                color={hasActiveConsent ? COLORS.success : COLORS.secondary}
-              />
+              {hasActiveConsent ? (
+                <ShieldCheck size={28} color={COLORS.success} />
+              ) : (
+                <Shield size={28} color={COLORS.secondary} />
+              )}
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={styles.statusTitle}>
                   {hasActiveConsent ? 'Consent Active' : 'Consent Required'}

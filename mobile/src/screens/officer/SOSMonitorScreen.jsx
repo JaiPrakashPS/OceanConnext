@@ -32,13 +32,13 @@ const getActionLabel = (label, lang) => {
 };
 
 const THEME = {
-  background: '#0A1628',
-  surface: '#0F2044',
-  primary: '#0066CC',
+  background: '#F4F8FB',
+  surface: '#FFFFFF',
+  primary: '#087EAD',
   secondary: '#F59E0B',
-  text: '#F1F5F9',
+  text: '#102A43',
   textMuted: '#94A3B8',
-  border: '#1E3A5F',
+  border: '#E2E8F0',
   danger: '#EF4444',
   success: '#10B981',
   warning: '#F59E0B',

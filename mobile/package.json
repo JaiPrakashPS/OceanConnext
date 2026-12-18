@@ -34,6 +34,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-task-manager": "~58.0.16",
     "i18n-js": "^4.4.3",
+    "lucide-react-native": "^1.94.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-chart-kit": "^6.12.0",

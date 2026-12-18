@@ -71,13 +71,13 @@ const SORT_OPTIONS = [
 ];
 
 const THEME = {
-  background: '#0A1628',
-  surface: '#0F2044',
-  primary: '#0066CC',
+  background: '#F4F8FB',
+  surface: '#FFFFFF',
+  primary: '#087EAD',
   secondary: '#F59E0B',
-  text: '#F1F5F9',
+  text: '#102A43',
   textMuted: '#94A3B8',
-  border: '#1E3A5F',
+  border: '#E2E8F0',
   success: '#22C55E',
   danger: '#EF4444',
   card: '#112352',
@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   modalOptionSelected: {
-    backgroundColor: '#0066CC22',
+    backgroundColor: '#087EAD22',
   },
   modalOptionText: {
     color: THEME.textMuted,

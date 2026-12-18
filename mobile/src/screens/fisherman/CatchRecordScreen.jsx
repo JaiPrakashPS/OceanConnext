@@ -10,7 +10,8 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { MapPin, CheckSquare, Square, ArrowLeft } from 'lucide-react-native';
+import { CustomHeader } from '../../components/ui';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNetwork } from '../../store/NetworkContext';
@@ -176,18 +177,12 @@ export default function CatchRecordScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>
-            {lang === 'ta' ? 'பிடிப்பு பதிவு' : 'Record Catch Report'}
-          </Text>
-          <Text style={styles.headerSub}>Works offline at sea • Auto-syncs on signal</Text>
-        </View>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomHeader
+        title={lang === 'ta' ? 'பிடிப்பு பதிவு' : 'Record Catch Report'}
+        subtitle="Works offline at sea • Auto-syncs on signal"
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Species Grid (Fixed List with Icons & Multilingual Names) */}
@@ -289,18 +284,18 @@ export default function CatchRecordScreen({ navigation }) {
             {detectingLoc ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Ionicons name="locate" size={20} color="#fff" />
+              <MapPin size={18} color="#fff" />
             )}
           </TouchableOpacity>
         </View>
 
         {/* Opt-in Consent Notice (Section 8) */}
         <TouchableOpacity style={styles.consentBox} onPress={() => setConsentShare(!consentShare)}>
-          <Ionicons
-            name={consentShare ? 'checkbox' : 'square-outline'}
-            size={22}
-            color={consentShare ? COLORS.success : COLORS.textMuted}
-          />
+          {consentShare ? (
+            <CheckSquare size={22} color={COLORS.success} />
+          ) : (
+            <Square size={22} color={COLORS.slate} />
+          )}
           <Text style={styles.consentText}>
             Share catch in aggregated 5.5 km grid form to help the fishing community (exact spot & name are never shown publicly).
           </Text>

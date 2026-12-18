@@ -16,17 +16,17 @@ import { resetLocalPassword } from '../../db/helpers';
 
 // ─── Colour tokens ────────────────────────────────────────────────────────────
 const C = {
-  background:  '#0A1628',
-  surface:     '#0F2044',
-  card:        '#162340',
-  primary:     '#0066CC',
-  primaryDark: '#0052A3',
-  secondary:   '#F59E0B',
-  text:        '#F1F5F9',
-  textMuted:   '#94A3B8',
-  border:      '#1E3A5F',
-  error:       '#EF4444',
-  success:     '#10B981',
+  background:  '#F4F8FB',
+  surface:     '#FFFFFF',
+  card:        '#FFFFFF',
+  primary:     '#087EAD',
+  primaryDark: '#073B5C',
+  secondary:   '#12A6A6',
+  text:        '#102A43',
+  textMuted:   '#64748B',
+  border:      '#E2E8F0',
+  error:       '#E5484D',
+  success:     '#16A36A',
 };
 
 // ─── Screen states ────────────────────────────────────────────────────────────

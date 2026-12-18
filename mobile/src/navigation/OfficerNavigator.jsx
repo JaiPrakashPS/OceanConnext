@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import { LayoutGrid, AlertTriangle, Settings, User } from 'lucide-react-native';
 import { COLORS } from '../constants/colors';
 import { useLanguage } from '../store/LanguageContext';
 
@@ -68,23 +68,25 @@ export default function OfficerNavigator() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: COLORS.backgroundMid,
+          backgroundColor: COLORS.pureWhite,
           borderTopColor: COLORS.border,
-          height: 65,
+          borderTopWidth: 1,
+          height: 66,
           paddingBottom: 8,
           paddingTop: 6,
         },
-        tabBarActiveTintColor: COLORS.secondary,
-        tabBarInactiveTintColor: COLORS.textMuted,
-        tabBarLabelStyle: { fontSize: 10 },
-        tabBarIcon: ({ color, size, focused }) => {
-          const icons = {
-            Dashboard: focused ? 'grid' : 'grid-outline',
-            Alerts: focused ? 'warning' : 'warning-outline',
-            Manage: focused ? 'settings' : 'settings-outline',
-            OfficerProfile: focused ? 'person' : 'person-outline',
+        tabBarActiveTintColor: COLORS.oceanBlue,
+        tabBarInactiveTintColor: COLORS.slate,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarIcon: ({ color, size }) => {
+          const map = {
+            Dashboard: LayoutGrid,
+            Alerts: AlertTriangle,
+            Manage: Settings,
+            OfficerProfile: User,
           };
-          return <Ionicons name={icons[route.name]} size={size} color={color} />;
+          const IconComp = map[route.name] || LayoutGrid;
+          return <IconComp size={size - 2} color={color} strokeWidth={2.1} />;
         },
       })}
     >

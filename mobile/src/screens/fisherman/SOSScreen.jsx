@@ -240,8 +240,8 @@ export default function SOSScreen({ navigation }) {
   const gradientColors = sosConfirmed
     ? ['#1a0000', '#3B0000', '#1a0000']
     : isHolding
-    ? ['#1a0010', '#2D0000', '#0A1628']
-    : ['#0A1628', '#0F2044', '#0A1628'];
+    ? ['#1a0010', '#2D0000', '#F4F8FB']
+    : ['#F4F8FB', '#FFFFFF', '#F4F8FB'];
 
   const circumference = 2 * Math.PI * 88; // r=88
   const strokeDash    = (holdProgress / 100) * circumference;
@@ -511,7 +511,7 @@ export default function SOSScreen({ navigation }) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
   },
   gradient: {
     flex: 1,

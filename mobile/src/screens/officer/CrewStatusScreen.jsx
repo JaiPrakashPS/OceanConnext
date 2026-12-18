@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { CustomHeader } from '../../components/ui';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
 import { COLORS, SPACING, RADIUS } from '../../constants/colors';
@@ -122,13 +122,12 @@ export default function CrewStatusScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginRight: 12 }}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Crew Border Status</Text>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomHeader
+        title="Crew Border Status"
+        subtitle="Last known positions & opt-in controls"
+        onBack={() => navigation.goBack()}
+      />
 
       <View style={styles.tabs}>
         <TouchableOpacity

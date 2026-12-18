@@ -49,11 +49,11 @@ const HOME_PORT = { latitude: 8.4869, longitude: 76.9521 }; // Thiruvananthapura
 const CARDINAL_LABELS = [
   { label: 'N',  deg: 0,   major: true,  color: '#EF4444' },
   { label: 'NE', deg: 45,  major: false, color: '#94A3B8' },
-  { label: 'E',  deg: 90,  major: true,  color: '#F1F5F9' },
+  { label: 'E',  deg: 90,  major: true,  color: '#102A43' },
   { label: 'SE', deg: 135, major: false, color: '#94A3B8' },
-  { label: 'S',  deg: 180, major: true,  color: '#F1F5F9' },
+  { label: 'S',  deg: 180, major: true,  color: '#102A43' },
   { label: 'SW', deg: 225, major: false, color: '#94A3B8' },
-  { label: 'W',  deg: 270, major: true,  color: '#F1F5F9' },
+  { label: 'W',  deg: 270, major: true,  color: '#102A43' },
   { label: 'NW', deg: 315, major: false, color: '#94A3B8' },
 ];
 
@@ -91,7 +91,7 @@ const CompassRose = ({ heading, bearingToDest, hasDest }) => {
               top: y2,
               width: x1 - x2 || 1,
               height: y1 - y2 || 1,
-              backgroundColor: isMajor ? '#60A5FA' : isMed ? '#1E3A5F' : '#1E3A5F88',
+              backgroundColor: isMajor ? '#60A5FA' : isMed ? '#E2E8F0' : '#E2E8F088',
               transform: [{ rotate: `${angle}deg` }],
             }}
           />
@@ -365,7 +365,7 @@ export default function CompassScreen() {
           </View>
         ) : (
           <View style={styles.noDestCard}>
-            <Ionicons name="navigate-circle-outline" size={24} color="#1E3A5F" />
+            <Ionicons name="navigate-circle-outline" size={24} color="#E2E8F0" />
             <Text style={styles.noDestText}>{t('compass.noDest')}</Text>
           </View>
         )}
@@ -377,7 +377,7 @@ export default function CompassScreen() {
             onPress={setHomePort}
             activeOpacity={0.8}
           >
-            <Ionicons name="home" size={18} color="#0066CC" />
+            <Ionicons name="home" size={18} color="#087EAD" />
             <Text style={styles.homePortBtnText}>{t('compass.returnHome')}</Text>
           </TouchableOpacity>
 
@@ -386,7 +386,7 @@ export default function CompassScreen() {
             onPress={() => setModalVisible(true)}
             activeOpacity={0.8}
           >
-            <Ionicons name="add" size={18} color="#F1F5F9" />
+            <Ionicons name="add" size={18} color="#102A43" />
             <Text style={styles.setDestBtnText}>{t('compass.setDestination')}</Text>
           </TouchableOpacity>
         </View>
@@ -454,7 +454,7 @@ export default function CompassScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
   },
   scroll: {
     paddingHorizontal: 16,
@@ -472,7 +472,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   screenTitle: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -505,13 +505,13 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   headingDeg: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 56,
     fontWeight: '800',
     letterSpacing: -1,
   },
   headingDir: {
-    color: '#0066CC',
+    color: '#087EAD',
     fontSize: 22,
     fontWeight: '700',
     marginTop: -4,
@@ -522,7 +522,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 20,
-    shadowColor: '#0066CC',
+    shadowColor: '#087EAD',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.3,
     shadowRadius: 24,
@@ -530,9 +530,9 @@ const styles = StyleSheet.create({
   },
   compassOuter: {
     position: 'absolute',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderWidth: 2,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
   },
   compassCenter: {
     position: 'absolute',
@@ -541,9 +541,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
     borderWidth: 2,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 10,
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
   },
   cardinalLabel: {
     fontFamily: undefined,
@@ -596,7 +596,7 @@ const styles = StyleSheet.create({
   // Destination card
   destCard: {
     width: '100%',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: '#F59E0B44',
@@ -615,7 +615,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   destTitle: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 15,
     fontWeight: '700',
     flex: 1,
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
   destStatDivider: {
     width: 1,
     height: 36,
-    backgroundColor: '#1E3A5F',
+    backgroundColor: '#E2E8F0',
   },
   destStatLabel: {
     color: '#94A3B8',
@@ -643,7 +643,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   destStatValue: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 18,
     fontWeight: '700',
   },
@@ -653,16 +653,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     borderStyle: 'dashed',
     paddingVertical: 16,
     marginBottom: 14,
   },
   noDestText: {
-    color: '#1E3A5F',
+    color: '#E2E8F0',
     fontSize: 14,
     fontWeight: '500',
   },
@@ -680,8 +680,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#0066CC22',
-    borderColor: '#0066CC55',
+    backgroundColor: '#087EAD22',
+    borderColor: '#087EAD55',
     borderWidth: 1,
     borderRadius: 14,
     paddingVertical: 14,
@@ -697,10 +697,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
     borderRadius: 14,
     paddingVertical: 14,
-    shadowColor: '#0066CC',
+    shadowColor: '#087EAD',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
@@ -738,11 +738,11 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalSheet: {
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     borderTopWidth: 1,
-    borderTopColor: '#1E3A5F',
+    borderTopColor: '#E2E8F0',
     padding: 20,
     paddingBottom: 36,
   },
@@ -750,35 +750,35 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: '#1E3A5F',
+    backgroundColor: '#E2E8F0',
     alignSelf: 'center',
     marginBottom: 16,
   },
   modalTitle: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 20,
     fontWeight: '700',
     marginBottom: 16,
   },
   input: {
-    backgroundColor: '#0A1628',
-    borderColor: '#1E3A5F',
+    backgroundColor: '#F4F8FB',
+    borderColor: '#E2E8F0',
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 14,
     marginBottom: 10,
   },
   modalConfirmBtn: {
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
     borderRadius: 14,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 4,
     marginBottom: 10,
-    shadowColor: '#0066CC',
+    shadowColor: '#087EAD',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,

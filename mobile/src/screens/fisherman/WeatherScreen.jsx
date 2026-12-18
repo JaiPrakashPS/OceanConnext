@@ -71,7 +71,7 @@ const MOCK_WEATHER = {
 };
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
-const StatCard = ({ icon, label, value, unit, color = '#0066CC' }) => (
+const StatCard = ({ icon, label, value, unit, color = '#087EAD' }) => (
   <View style={styles.statCard}>
     <View style={[styles.statIconWrap, { backgroundColor: color + '22' }]}>
       <Ionicons name={icon} size={20} color={color} />
@@ -174,7 +174,7 @@ export default function WeatherScreen() {
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#0066CC" />
+        <ActivityIndicator size="large" color="#087EAD" />
         <Text style={styles.loadingText}>{lang === 'ta' ? 'வானிலை தரவு பெறப்படுகிறது…' : 'Fetching weather data…'}</Text>
       </View>
     );
@@ -203,8 +203,8 @@ export default function WeatherScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#0066CC"
-            colors={['#0066CC']}
+            tintColor="#087EAD"
+            colors={['#087EAD']}
           />
         }
       >
@@ -271,7 +271,7 @@ export default function WeatherScreen() {
             label={lang === 'ta' ? 'காற்றின் வேகம்' : 'Wind Speed'}
             value={weather?.windSpeed ?? '--'}
             unit="km/h"
-            color="#0066CC"
+            color="#087EAD"
           />
           <StatCard
             icon="water-outline"
@@ -339,7 +339,7 @@ export default function WeatherScreen() {
           </View>
           <View style={styles.extraDivider} />
           <View style={styles.extraItem}>
-            <Ionicons name="navigate-outline" size={18} color="#0066CC" />
+            <Ionicons name="navigate-outline" size={18} color="#087EAD" />
             <Text style={styles.extraLabel}>{lang === 'ta' ? 'காற்றின் திசை' : 'Wind Dir'}</Text>
             <Text style={styles.extraValue}>{weather?.windDirection ?? '--'}</Text>
           </View>
@@ -359,11 +359,11 @@ export default function WeatherScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
   },
   centered: {
     flex: 1,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
@@ -387,7 +387,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   screenTitle: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 26,
     fontWeight: '800',
     letterSpacing: 0.2,
@@ -422,19 +422,19 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
   // Hero
   heroCard: {
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     padding: 24,
     flexDirection: 'row',
     alignItems: 'center',
@@ -450,7 +450,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroTemp: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 72,
     fontWeight: '800',
     lineHeight: 78,
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   seaCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
     padding: 14,
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   seaWindValue: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 14,
     fontWeight: '600',
     marginTop: 2,
@@ -542,10 +542,10 @@ const styles = StyleSheet.create({
   },
   statCard: {
     width: '47.5%',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     padding: 14,
     gap: 6,
     shadowColor: '#000',
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   statValue: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 20,
     fontWeight: '700',
   },
@@ -626,10 +626,10 @@ const styles = StyleSheet.create({
     paddingRight: 4,
   },
   forecastCard: {
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 14,
     paddingVertical: 12,
     alignItems: 'center',
@@ -650,7 +650,7 @@ const styles = StyleSheet.create({
     marginVertical: 2,
   },
   forecastTemp: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 16,
     fontWeight: '700',
   },
@@ -668,10 +668,10 @@ const styles = StyleSheet.create({
   // Extra strip
   extraStrip: {
     flexDirection: 'row',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     padding: 14,
     marginBottom: 14,
   },
@@ -682,7 +682,7 @@ const styles = StyleSheet.create({
   },
   extraDivider: {
     width: 1,
-    backgroundColor: '#1E3A5F',
+    backgroundColor: '#E2E8F0',
     marginVertical: 4,
   },
   extraLabel: {
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   extraValue: {
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 13,
     fontWeight: '700',
   },

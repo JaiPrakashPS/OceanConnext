@@ -49,18 +49,18 @@ const translateCondition = (cond = '', lang) => {
 };
 
 const THEME = {
-  background: '#070D19',
-  surface: '#0F1E36',
-  surfaceLight: '#182C4C',
-  primary: '#3B82F6',
-  secondary: '#F59E0B',
-  text: '#F8FAFC',
-  textMuted: '#94A3B8',
-  border: '#1E3A5F',
-  borderLight: '#2A4E7E',
-  danger: '#EF4444',
-  success: '#10B981',
-  warning: '#F59E0B',
+  background: '#F4F8FB',
+  surface: '#FFFFFF',
+  surfaceLight: '#DFF3F5',
+  primary: '#087EAD',
+  secondary: '#12A6A6',
+  text: '#102A43',
+  textMuted: '#64748B',
+  border: '#E2E8F0',
+  borderLight: '#CBD5E1',
+  danger: '#E5484D',
+  success: '#16A36A',
+  warning: '#F4A340',
 };
 
 const StatCard = ({ icon, label, value, color, badge, onPress }) => {
@@ -112,17 +112,12 @@ const StatCard = ({ icon, label, value, color, badge, onPress }) => {
 
 const QuickActionCard = ({ icon, label, color, onPress }) => (
   <TouchableOpacity style={styles.actionCard} onPress={onPress} activeOpacity={0.8}>
-    <LinearGradient
-      colors={['rgba(24, 44, 76, 0.45)', 'rgba(15, 30, 54, 0.7)']}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.actionCardGradient}
-    >
+    <View style={[styles.actionCardGradient, { backgroundColor: '#FFFFFF' }]}>
       <View style={[styles.actionIconCircle, { backgroundColor: color + '18' }]}>
         <Ionicons name={icon} size={22} color={color} />
       </View>
       <Text style={styles.actionLabel} numberOfLines={2}>{label}</Text>
-    </LinearGradient>
+    </View>
   </TouchableOpacity>
 );
 

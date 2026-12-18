@@ -22,14 +22,14 @@ import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 const CATEGORIES = [
   { id: 'illegal_fishing', label: 'Illegal Fishing', icon: 'fish', color: '#EF4444' },
   { id: 'pollution', label: 'Pollution', icon: 'water', color: '#F59E0B' },
-  { id: 'equipment', label: 'Equipment', icon: 'construct', color: '#0066CC' },
+  { id: 'equipment', label: 'Equipment', icon: 'construct', color: '#087EAD' },
   { id: 'safety', label: 'Safety', icon: 'shield-checkmark', color: '#10B981' },
   { id: 'corruption', label: 'Corruption', icon: 'alert-circle', color: '#8B5CF6' },
   { id: 'other', label: 'Other', icon: 'ellipsis-horizontal-circle', color: '#94A3B8' },
 ];
 
 const STATUS_CONFIG = {
-  submitted: { label: 'Submitted', color: '#0066CC', bg: '#0066CC22', icon: 'time' },
+  submitted: { label: 'Submitted', color: '#087EAD', bg: '#087EAD22', icon: 'time' },
   under_review: { label: 'Under Review', color: '#F59E0B', bg: '#F59E0B22', icon: 'eye' },
   resolved: { label: 'Resolved', color: '#10B981', bg: '#10B98122', icon: 'checkmark-circle' },
   rejected: { label: 'Rejected', color: '#EF4444', bg: '#EF444422', icon: 'close-circle' },
@@ -355,7 +355,7 @@ export default function ComplaintScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
   },
   header: {
     flexDirection: 'row',
@@ -368,7 +368,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#F1F5F9',
+    color: '#102A43',
     letterSpacing: 0.3,
   },
   headerSub: {
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: 'row',
     marginHorizontal: SPACING?.md || 16,
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADIUS?.lg || 12,
     padding: 4,
     marginBottom: 12,
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   tabBtnActive: {
-    backgroundColor: '#0A1628',
+    backgroundColor: '#F4F8FB',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
@@ -421,7 +421,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   tabTextActive: {
-    color: '#0066CC',
+    color: '#087EAD',
     fontWeight: '700',
   },
   scroll: { flex: 1 },
@@ -460,12 +460,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1.5,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     borderRadius: 24,
     paddingHorizontal: 12,
     paddingVertical: 7,
     gap: 6,
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
   },
   categoryChipText: {
     fontSize: 13,
@@ -473,13 +473,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   input: {
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     borderRadius: RADIUS?.md || 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#F1F5F9',
+    color: '#102A43',
     fontSize: 15,
   },
   textArea: {
@@ -489,9 +489,9 @@ const styles = StyleSheet.create({
   locationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
     borderRadius: RADIUS?.md || 10,
     paddingHorizontal: 14,
     paddingVertical: 14,
@@ -499,7 +499,7 @@ const styles = StyleSheet.create({
   },
   locationText: {
     fontSize: 14,
-    color: '#F1F5F9',
+    color: '#102A43',
     fontWeight: '600',
   },
   locationCoords: {
@@ -511,11 +511,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
     borderRadius: RADIUS?.lg || 12,
     paddingVertical: 16,
     marginTop: 24,
-    shadowColor: '#0066CC',
+    shadowColor: '#087EAD',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 10,
@@ -529,12 +529,12 @@ const styles = StyleSheet.create({
   },
   // History
   complaintCard: {
-    backgroundColor: '#0F2044',
+    backgroundColor: '#FFFFFF',
     borderRadius: RADIUS?.lg || 12,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#1E3A5F',
+    borderColor: '#E2E8F0',
   },
   complaintCardHeader: {
     flexDirection: 'row',
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   complaintTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#F1F5F9',
+    color: '#102A43',
     marginBottom: 4,
   },
   complaintDesc: {
@@ -580,7 +580,7 @@ const styles = StyleSheet.create({
   },
   complaintDate: {
     fontSize: 11,
-    color: '#1E3A5F',
+    color: '#E2E8F0',
     color: '#64748B',
   },
   // Success
@@ -602,7 +602,7 @@ const styles = StyleSheet.create({
   successTitle: {
     fontSize: 26,
     fontWeight: '800',
-    color: '#F1F5F9',
+    color: '#102A43',
     marginBottom: 12,
   },
   successSub: {
@@ -613,7 +613,7 @@ const styles = StyleSheet.create({
     marginBottom: 32,
   },
   successBtn: {
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
     borderRadius: RADIUS?.lg || 12,
     paddingVertical: 14,
     paddingHorizontal: 32,
@@ -634,7 +634,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#F1F5F9',
+    color: '#102A43',
     marginTop: 16,
   },
   emptyText: {
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
   },
   emptyBtn: {
     marginTop: 24,
-    backgroundColor: '#0066CC',
+    backgroundColor: '#087EAD',
     borderRadius: RADIUS?.lg || 12,
     paddingVertical: 12,
     paddingHorizontal: 28,

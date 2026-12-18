@@ -9,7 +9,8 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { CheckCircle2, AlertCircle, Navigation, PlayCircle } from 'lucide-react-native';
+import { CustomHeader } from '../../components/ui';
 import * as Location from 'expo-location';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
@@ -104,11 +105,11 @@ export default function TripStartScreen({ navigation }) {
 
   const CheckRow = ({ ok, title, subtitle, actionLabel, onAction }) => (
     <View style={styles.checkRow}>
-      <Ionicons
-        name={ok ? 'checkmark-circle' : 'alert-circle'}
-        size={26}
-        color={ok ? COLORS.success : COLORS.secondary}
-      />
+      {ok ? (
+        <CheckCircle2 size={24} color={COLORS.success} />
+      ) : (
+        <AlertCircle size={24} color={COLORS.amber} />
+      )}
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text style={styles.checkTitle}>{title}</Text>
         <Text style={styles.checkSub}>{subtitle}</Text>
@@ -122,13 +123,12 @@ export default function TripStartScreen({ navigation }) {
   );
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={24} color={COLORS.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Pre-Trip Border Check</Text>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomHeader
+        title="Pre-Trip Border Check"
+        subtitle="Offline IMBL readiness & Wi-Fi map sync"
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.card}>
@@ -200,7 +200,7 @@ export default function TripStartScreen({ navigation }) {
               )}
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.dlBtn, { backgroundColor: COLORS.surfaceLight }]}
+              style={[styles.dlBtn, { backgroundColor: COLORS.teal }]}
               onPress={() => handleDownload(true)}
               disabled={downloading}
             >
@@ -214,7 +214,7 @@ export default function TripStartScreen({ navigation }) {
             style={[styles.startBtn, { backgroundColor: COLORS.success }]}
             onPress={() => navigation.replace('BorderMap')}
           >
-            <Ionicons name="navigate" size={22} color="#fff" />
+            <Navigation size={20} color="#fff" />
             <Text style={styles.startBtnText}>Open Active Border Map</Text>
           </TouchableOpacity>
         ) : (
@@ -227,7 +227,7 @@ export default function TripStartScreen({ navigation }) {
               <ActivityIndicator color="#fff" />
             ) : (
               <>
-                <Ionicons name="play-circle" size={22} color="#fff" />
+                <PlayCircle size={20} color="#fff" />
                 <Text style={styles.startBtnText}>Start Sea Trip & Border Alert</Text>
               </>
             )}
