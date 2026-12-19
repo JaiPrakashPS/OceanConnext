@@ -48,7 +48,7 @@ const startServer = async () => {
   );
 
   const server = app.listen(port, () => {
-    console.log(`\n🚀 KadalThunai API running on port ${port}`);
+    console.log(`\n🚀 OceanConnect API running on port ${port}`);
     console.log(`📍 Environment: ${process.env.NODE_ENV || 'development'}`);
     console.log(`🔗 Health: http://localhost:${port}/health`);
     console.log(`🔗 API: http://localhost:${port}/api/v1\n`);

@@ -146,7 +146,7 @@ export const startActiveTrip = async ({ fishermanId, boatId = null }) => {
       distanceInterval: 30,
       pausesUpdatesAutomatically: false,
       foregroundService: {
-        notificationTitle: 'KadalThunai Border Alert Active',
+        notificationTitle: 'OceanConnect Border Alert Active',
         notificationBody: 'Monitoring India-Sri Lanka maritime boundary offline.',
         notificationColor: '#0066CC',
       },

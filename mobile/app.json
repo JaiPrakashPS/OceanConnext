@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "KadalThunai",
-    "slug": "kadal-thunai",
+    "name": "OceanConnect",
+    "slug": "ocean-connect",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,11 +13,11 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.kadalthunai.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "KadalThunai needs location access for SOS and fishing zone navigation.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "KadalThunai needs location access for SOS alerts.",
-        "NSCameraUsageDescription": "KadalThunai needs camera access to report incidents with photos.",
-        "NSPhotoLibraryUsageDescription": "KadalThunai needs photo library access to attach photos to reports.",
-        "NSMotionUsageDescription": "KadalThunai needs motion sensor access for the digital compass."
+        "NSLocationWhenInUseUsageDescription": "OceanConnect needs location access for SOS and fishing zone navigation.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "OceanConnect needs location access for SOS alerts.",
+        "NSCameraUsageDescription": "OceanConnect needs camera access to report incidents with photos.",
+        "NSPhotoLibraryUsageDescription": "OceanConnect needs photo library access to attach photos to reports.",
+        "NSMotionUsageDescription": "OceanConnect needs motion sensor access for the digital compass."
       }
     },
     "android": {

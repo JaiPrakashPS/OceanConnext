@@ -23,8 +23,9 @@ function ProtectedRoute({ children }) {
   if (loading) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 16 }}>
+        <img src="/logo1.png" alt="OceanConnect" style={{ width: 64, height: 64, objectFit: 'contain' }} />
         <div className="spinner" />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: 14 }}>Loading Ocean Connect...</span>
+        <span style={{ color: 'var(--color-text-muted)', fontSize: 14 }}>Loading OceanConnect...</span>
       </div>
     );
   }

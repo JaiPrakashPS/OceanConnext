@@ -33,7 +33,7 @@ const C = {
 const STRINGS = {
   en: {
     title:        'Create Account',
-    subtitle:     'Join the KadalThunai community',
+    subtitle:     'Join the OceanConnect community',
     langToggle:   'தமிழ்',
     fullName:     'Full Name',
     fullNamePh:   'Enter your full name',

@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -75,7 +75,11 @@ export default function App() {
   if (!dbReady) {
     return (
       <View style={errStyles.container}>
-        <Text style={{ color: '#F1F5F9', fontSize: 16 }}>Starting KadalThunai...</Text>
+        <Image source={require('./assets/logo1.png')} style={{ width: 96, height: 96, marginBottom: 16 }} resizeMode="contain" />
+        <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '800', letterSpacing: 0.5, marginBottom: 6 }}>OceanConnect</Text>
+        <Text style={{ color: '#94A3B8', fontSize: 13, marginBottom: 20 }}>Fisheries Resource & Marine Safety</Text>
+        <ActivityIndicator size="large" color="#12A6A6" />
+        <Text style={{ color: '#CBD5E1', fontSize: 13, marginTop: 12 }}>Starting OceanConnect...</Text>
       </View>
     );
   }
