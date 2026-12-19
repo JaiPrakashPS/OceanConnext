@@ -1,4 +1,5 @@
 const asyncHandler = require('../middleware/asyncHandler');
+const { getDistrictFishermanIds } = require('../utils/officerScope');
 
 const safeCount = async (model, filter = {}) => {
   try { return await model.countDocuments(filter); } catch { return 0; }
@@ -12,13 +13,20 @@ const getOverview = asyncHandler(async (req, res) => {
   const FishingZone = require('../models/FishingZone');
   const Complaint  = require('../models/Complaint');
 
+  const ids = await getDistrictFishermanIds(req.user);
+  const fFilter = ids !== null ? { _id: { $in: ids }, role: 'fisherman' } : { role: 'fisherman' };
+  const cFilter = ids !== null ? { fishermenId: { $in: ids } } : {};
+  const bFilter = ids !== null ? { ownerId: { $in: ids } } : {};
+  const sPendingFilter = ids !== null ? { status: 'pending', fishermenId: { $in: ids } } : { status: 'pending' };
+  const sTotalFilter = ids !== null ? { fishermenId: { $in: ids } } : {};
+
   const [fishermen, officers, catches, sosPending, sosTotal, boats, zones, complaintOpen] = await Promise.all([
-    safeCount(User, { role: 'fisherman' }),
+    safeCount(User, fFilter),
     safeCount(User, { role: 'officer' }),
-    safeCount(Catch),
-    safeCount(SosRequest, { status: 'pending' }),
-    safeCount(SosRequest),
-    safeCount(Boat),
+    safeCount(Catch, cFilter),
+    safeCount(SosRequest, sPendingFilter),
+    safeCount(SosRequest, sTotalFilter),
+    safeCount(Boat, bFilter),
     safeCount(FishingZone, { isActive: true }),
     safeCount(Complaint, { status: { $in: ['open', 'under_review'] } }),
   ]);

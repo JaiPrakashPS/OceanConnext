@@ -85,9 +85,11 @@ export const initDatabase = async () => {
       capacity INTEGER,
       engine_no TEXT,
       is_active INTEGER DEFAULT 1,
+      owner_id TEXT,
       updated_at TEXT DEFAULT (datetime('now'))
     );
   `);
+  ensureColumn('boats_cache', 'owner_id', 'TEXT');
 
   // Fishing zones cache (recreated with point-marker structure)
   database.execSync(`
@@ -184,6 +186,7 @@ export const initDatabase = async () => {
   `);
 
   ensureColumn('catches_offline', 'sync_error', 'TEXT');
+  ensureColumn('catches_offline', 'fisherman_id', 'TEXT');
   ensureColumn('sos_offline', 'sync_error', 'TEXT');
   ensureColumn('sos_offline', 'message_id', 'TEXT');
   ensureColumn('complaints_offline', 'sync_error', 'TEXT');

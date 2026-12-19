@@ -19,7 +19,7 @@ import { useAuth } from '../../store/AuthContext';
 import { useLanguage } from '../../store/LanguageContext';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
-import { saveSOSOffline, getCachedBoats } from '../../db/helpers';
+import { saveSOSOffline, markSOSSynced, getCachedBoats } from '../../db/helpers';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 
 // ─── Emergency Types ──────────────────────────────────────────────────────────
@@ -174,7 +174,7 @@ export default function SOSScreen({ navigation }) {
     setMessageId(generatedMessageId);
     let boatId = null;
     try {
-      const cachedBoats = getCachedBoats();
+      const cachedBoats = getCachedBoats(user?.id);
       boatId = cachedBoats?.[0]?._id || cachedBoats?.[0]?.server_id || null;
     } catch {}
 
@@ -182,33 +182,37 @@ export default function SOSScreen({ navigation }) {
       messageId:      generatedMessageId,
       localId:        generatedMessageId,
       emergency_type: emergencyType.id,
-      latitude:       location?.latitude  ?? null,
-      longitude:      location?.longitude ?? null,
+      emergencyType:  emergencyType.id === 'breakdown' ? 'boat_breakdown' : emergencyType.id,
+      latitude:       location?.latitude  ?? 0,
+      longitude:      location?.longitude ?? 0,
+      location: {
+        lat: location?.latitude ?? 0,
+        lng: location?.longitude ?? 0,
+      },
       fishermanId:    user?.id            ?? null,
       boatId,
       timestamp:      new Date().toISOString(),
       status:         'pending',
     };
 
-    // Hardware is not configured in this build; keep the relay sequence visibly simulated.
-    setLoraStage('connecting');
-    await new Promise(r => setTimeout(r, 1500));
+    // No IoT hardware in this build: send SOS directly to district officer via backend API, with offline SQLite fallback.
     setLoraStage('transmitting');
-    await new Promise(r => setTimeout(r, 2000));
-    setLoraStage('hopping');
-    await new Promise(r => setTimeout(r, 2500));
-    setLoraStage('simulationComplete');
+    let savedLocalId = null;
+    try {
+      savedLocalId = await saveSOSOffline(payload);
+    } catch {}
 
     try {
-      await saveSOSOffline(payload);
-      setDeliveryStatus('pending');
-    } catch {
-      try {
-        await saveSOSOffline(payload);
-        setDeliveryStatus('pending');
-      } catch {
-        setDeliveryStatus('failed');
+      const res = await api.post(ENDPOINTS.SOS, payload);
+      const serverId = res.data?.data?._id;
+      if (savedLocalId && serverId) {
+        try { markSOSSynced(savedLocalId, serverId); } catch {}
       }
+      setLoraStage('simulationComplete');
+      setDeliveryStatus('sent');
+    } catch (err) {
+      setLoraStage('simulationComplete');
+      setDeliveryStatus(savedLocalId ? 'pending' : 'failed');
     } finally {
       setSubmitting(false);
     }

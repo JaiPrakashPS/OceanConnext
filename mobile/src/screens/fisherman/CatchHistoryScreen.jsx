@@ -21,6 +21,7 @@ import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
 import { getAllCatches } from '../../db/helpers';
 import { useNetwork } from '../../store/NetworkContext';
+import { useAuth } from '../../store/AuthContext';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -35,7 +36,7 @@ const THEME = {
   border: '#E2E8F0',
   success: '#22C55E',
   danger: '#EF4444',
-  card: '#112352',
+  card: '#FFFFFF',
 };
 
 const DATE_FILTERS = [
@@ -190,6 +191,7 @@ function SwipeableCard({ item, onDelete, onPress }) {
 
 export default function CatchHistoryScreen({ navigation }) {
   const { isConnected } = useNetwork();
+  const { user } = useAuth();
   const { t, lang } = useLanguage();
   const [catches, setCatches] = useState([]);
   const [filtered, setFiltered] = useState([]);
@@ -219,9 +221,9 @@ export default function CatchHistoryScreen({ navigation }) {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     try {
-      const local = await getAllCatches();
+      const local = await getAllCatches(50, user?.id);
       let merged = [...(local || [])];
-      if (isConnected) {
+      if (isConnected || true) {
         try {
           const res = await api.get(ENDPOINTS.CATCHES || '/catches');
           const remote = res.data?.data || res.data || [];

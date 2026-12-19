@@ -1,8 +1,22 @@
+const mongoose = require('mongoose');
 const SosRequest = require('../models/SosRequest');
+const Boat = require('../models/Boat');
 const Notification = require('../models/Notification');
 const asyncHandler = require('../middleware/asyncHandler');
 const { paginate, paginateMeta } = require('../utils/paginate');
 const { sendTopicNotification } = require('../services/notification.stub');
+const { getDistrictFishermanIds } = require('../utils/officerScope');
+
+const resolveValidBoatId = async (rawBoatId, userId) => {
+  if (rawBoatId && mongoose.Types.ObjectId.isValid(String(rawBoatId))) {
+    return rawBoatId;
+  }
+  if (userId) {
+    const boat = await Boat.findOne({ ownerId: userId, isActive: true }).select('_id');
+    if (boat) return boat._id;
+  }
+  return null;
+};
 
 const createSOS = asyncHandler(async (req, res) => {
   let { location, message, emergencyType, emergency_type, latitude, longitude, boatId, localId, messageId } = req.body;
@@ -21,10 +35,12 @@ const createSOS = asyncHandler(async (req, res) => {
     finalEmergencyType = 'boat_breakdown';
   }
 
+  const validBoatId = await resolveValidBoatId(boatId, req.user._id);
+
   const sos = await SosRequest.create({
     fishermenId: req.user._id,
     messageId: messageId || localId,
-    boatId: boatId || null,
+    boatId: validBoatId,
     location,
     message: message || 'Emergency! Need immediate assistance.',
     emergencyType: finalEmergencyType,
@@ -73,11 +89,14 @@ const syncSOS = asyncHandler(async (req, res) => {
         finalEmergencyType = 'boat_breakdown';
       }
 
+      const validBoatId = await resolveValidBoatId(record.boatId || record.boat_id, req.user._id);
+      const { boat_id: _ignoredBoatId, ...restRecord } = record;
       const existing = record.localId
         ? await SosRequest.findOne({ fishermenId: req.user._id, localId: record.localId })
         : null;
       const saved = existing || await SosRequest.create({
-          ...record,
+          ...restRecord,
+          boatId: validBoatId,
           location,
           emergencyType: finalEmergencyType,
           fishermenId: req.user._id,
@@ -96,7 +115,12 @@ const getSOSRequests = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.query.status) filter.status = req.query.status;
   // Fishermen see only their own SOS records
-  if (req.user.role === 'fisherman') filter.fishermenId = req.user._id;
+  if (req.user.role === 'fisherman') {
+    filter.fishermenId = req.user._id;
+  } else if (req.user.role === 'officer') {
+    const ids = await getDistrictFishermanIds(req.user);
+    if (ids !== null) filter.fishermenId = { $in: ids };
+  }
 
   const [requests, total] = await Promise.all([
     SosRequest.find(filter)

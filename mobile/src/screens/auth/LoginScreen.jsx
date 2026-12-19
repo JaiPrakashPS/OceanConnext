@@ -9,6 +9,7 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -119,7 +120,7 @@ export default function LoginScreen({ navigation }) {
 
             <View style={styles.heroCenter}>
               <View style={styles.logoCircle}>
-                <Compass size={34} color={COLORS.seaMist} strokeWidth={2.2} />
+                <Image source={require('../../../assets/logo1.png')} style={{ width: 58, height: 58 }} resizeMode="contain" />
               </View>
               <Text style={styles.appName}>OceanConnect</Text>
               <Text style={styles.appTagline}>Fisheries Resource &amp; Marine Safety</Text>

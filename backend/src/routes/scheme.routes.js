@@ -7,8 +7,8 @@ const { getSchemes, getSchemeById, createScheme, updateScheme, deleteScheme } = 
 router.use(authenticate);
 router.get('/', getSchemes);
 router.get('/:id', getSchemeById);
-router.post('/', authorize('officer', 'admin'), createScheme);
-router.put('/:id', authorize('officer', 'admin'), updateScheme);
+router.post('/', authorize('admin'), createScheme);
+router.put('/:id', authorize('admin'), updateScheme);
 router.delete('/:id', authorize('admin'), deleteScheme);
 
 module.exports = router;

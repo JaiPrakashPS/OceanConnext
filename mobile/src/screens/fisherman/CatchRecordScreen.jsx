@@ -15,11 +15,13 @@ import { CustomHeader } from '../../components/ui';
 import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useNetwork } from '../../store/NetworkContext';
+import { useAuth } from '../../store/AuthContext';
 import { useLanguage } from '../../store/LanguageContext';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
 import {
   saveCatchOffline,
+  markCatchSynced,
   saveCatchReportOffline,
   markCatchReportSynced,
   getCachedBoats,
@@ -45,6 +47,7 @@ const getDeviceHash = async () => {
 
 export default function CatchRecordScreen({ navigation }) {
   const { isConnected } = useNetwork();
+  const { user } = useAuth();
   const { lang } = useLanguage();
 
   const [boats, setBoats] = useState([]);
@@ -59,7 +62,7 @@ export default function CatchRecordScreen({ navigation }) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    const list = getCachedBoats() || [];
+    const list = getCachedBoats(user?.id) || [];
     setBoats(list);
     if (list.length > 0) setSelectedBoat(list[0]);
     detectGPS();
@@ -118,7 +121,7 @@ export default function CatchRecordScreen({ navigation }) {
       const reportedAt = new Date().toISOString();
 
       // Always save to phone SQLite first (R2)
-      saveCatchOffline({
+      const localId = saveCatchOffline({
         species: species.en,
         speciesTamil: species.ta,
         quantity: qty,
@@ -128,7 +131,21 @@ export default function CatchRecordScreen({ navigation }) {
         location: { lat: coords.lat, lng: coords.lon, name: `${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)}` },
         boatId: selectedBoat?.server_id || null,
         catchDate: reportedAt,
+        fishermanId: user?.id,
       });
+
+      const legacyRecord = {
+        localId: String(localId),
+        species: species.en,
+        speciesTamil: species.ta,
+        quantity: qty,
+        weight: qty,
+        weightUnit: 'kg',
+        earnings: 0,
+        location: { lat: coords.lat, lng: coords.lon, name: `${coords.lat.toFixed(3)}, ${coords.lon.toFixed(3)}` },
+        boatId: selectedBoat?.server_id || null,
+        catchDate: reportedAt,
+      };
 
       const reportPayload = {
         uuid,
@@ -148,13 +165,20 @@ export default function CatchRecordScreen({ navigation }) {
         saveCatchReportOffline(reportPayload);
       }
 
-      if (isConnected && consentShare) {
+      if (isConnected) {
         try {
-          const res = await api.post(ENDPOINTS.CATCHES_SYNC, { reports: [reportPayload] });
+          const res = await api.post(ENDPOINTS.CATCHES_SYNC, {
+            records: [legacyRecord],
+            reports: consentShare ? [reportPayload] : [],
+          });
+          const recRes = res.data?.data?.[0];
+          if (recRes?.success) {
+            markCatchSynced(localId, recRes.serverId);
+          }
           const r0 = res.data?.reportResults?.[0];
           if (r0?.success) {
             markCatchReportSynced(uuid);
-            Alert.alert('Catch Saved & Uploaded', `${species.en} (${qty} kg) uploaded to community recommendations.`);
+            Alert.alert('Catch Saved & Uploaded', `${species.en} (${qty} kg) uploaded to your catch log.`);
             navigation.goBack();
             return;
           } else if (r0?.error) {

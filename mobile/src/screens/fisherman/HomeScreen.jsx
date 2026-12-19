@@ -7,6 +7,7 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,7 +35,7 @@ import { useNetwork } from '../../store/NetworkContext';
 import { useLanguage } from '../../store/LanguageContext';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
-import { getCachedWeather, cacheWeather, getAllCatches, getCachedSchemes } from '../../db/helpers';
+import { getCachedWeather, cacheWeather, getAllCatches, getCachedSchemes, cacheSchemes } from '../../db/helpers';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 import * as Location from 'expo-location';
 
@@ -76,7 +77,7 @@ export default function HomeScreen({ navigation }) {
   const [weather,       setWeather]       = useState(null);
   const [weatherLoading,setWeatherLoading]= useState(true);
   const [recentCatches, setRecentCatches] = useState([]);
-  const [schemes,       setSchemes]       = useState(MOCK_SCHEMES);
+  const [schemes,       setSchemes]       = useState([]);
   const [location,      setLocation]      = useState(null);
   const [notifCount,    setNotifCount]    = useState(2);
 
@@ -130,11 +131,11 @@ export default function HomeScreen({ navigation }) {
   // ── Fetch Recent Catches ───────────────────────────────────────────────────
   const fetchRecentCatches = useCallback(async () => {
     try {
-      const local = await getAllCatches(3);
+      const local = await getAllCatches(3, user?.id);
       setRecentCatches(local || []);
     } catch {
       try {
-        const local = await getAllCatches(3);
+        const local = await getAllCatches(3, user?.id);
         setRecentCatches(local || []);
       } catch {}
     }
@@ -144,16 +145,20 @@ export default function HomeScreen({ navigation }) {
   const fetchSchemes = useCallback(async () => {
     try {
       const cached = getCachedSchemes();
-      setSchemes(cached && cached.length > 0 ? cached : MOCK_SCHEMES);
+      if (cached && cached.length > 0) setSchemes(cached);
+      const res = await api.get(ENDPOINTS.SCHEMES);
+      const remote = res.data?.data || [];
+      setSchemes(remote);
+      cacheSchemes(remote);
     } catch {
       try {
         const cached = getCachedSchemes();
-        setSchemes(cached && cached.length > 0 ? cached : MOCK_SCHEMES);
+        setSchemes(cached || []);
       } catch {
-        setSchemes(MOCK_SCHEMES);
+        setSchemes([]);
       }
     }
-  }, [isConnected]);
+  }, []);
 
   // ── Initial Load ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -228,10 +233,13 @@ export default function HomeScreen({ navigation }) {
   const renderHeader = () => (
     <LinearGradient colors={[COLORS.navy, COLORS.oceanBlue]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroHeader}>
       <View style={styles.headerTopRow}>
-        <View>
-          <Text style={styles.brandEyebrow}>OCEANCONNECT MARINE</Text>
-          <Text style={styles.greetingText}>{getGreeting()}</Text>
-          <Text style={styles.userName}>{user?.name || (lang === 'ta' ? 'மீனவர்' : 'Fisherman')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Image source={require('../../../assets/logo1.png')} style={{ width: 44, height: 44 }} resizeMode="contain" />
+          <View>
+            <Text style={styles.brandEyebrow}>OCEANCONNECT MARINE</Text>
+            <Text style={styles.greetingText}>{getGreeting()}</Text>
+            <Text style={styles.userName}>{user?.name || (lang === 'ta' ? 'மீனவர்' : 'Fisherman')}</Text>
+          </View>
         </View>
         <TouchableOpacity
           style={styles.notifBtn}
@@ -376,7 +384,15 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.seeAll}>{lang === 'ta' ? 'அனைத்தும் காண்' : 'View All'}</Text>
         </TouchableOpacity>
       </View>
-      {schemes.slice(0, 2).map((scheme, idx) => (
+      {schemes.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Ionicons name="ribbon-outline" size={28} color={COLORS.textMuted} />
+          <Text style={styles.emptyText}>
+            {lang === 'ta' ? 'செயலில் உள்ள அரசு திட்டங்கள் இல்லை' : 'No active government schemes'}
+          </Text>
+        </View>
+      ) : (
+        schemes.slice(0, 2).map((scheme, idx) => (
         <TouchableOpacity
           key={scheme.id || scheme._id || idx}
           style={styles.schemeCard}
@@ -406,7 +422,8 @@ export default function HomeScreen({ navigation }) {
             </View>
           )}
         </TouchableOpacity>
-      ))}
+        ))
+      )}
     </View>
   );
 

@@ -89,6 +89,14 @@ const STRINGS = {
   },
 };
 
+const COASTAL_DISTRICTS = [
+  'Chennai', 'Tiruvallur', 'Kancheepuram', 'Chengalpattu', 'Villupuram', 'Cuddalore',
+  'Nagapattinam', 'Thanjavur', 'Tiruvarur', 'Pudukkottai', 'Ramanathapuram',
+  'Thoothukudi', 'Tirunelveli', 'Kanyakumari',
+  'Puducherry', 'Karaikal', 'Thiruvananthapuram', 'Kollam', 'Kochi', 'Kozhikode',
+  'Visakhapatnam', 'Nellore',
+];
+
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function RegisterScreen({ navigation }) {
   const { register } = useAuth();
@@ -97,6 +105,7 @@ export default function RegisterScreen({ navigation }) {
   const [fullName,       setFullName]       = useState('');
   const [email,          setEmail]          = useState('');
   const [phone,          setPhone]          = useState('');
+  const [district,       setDistrict]       = useState('Chennai');
   const [boatName,       setBoatName]       = useState('');
   const [boatReg,        setBoatReg]        = useState('');
   const [boatType,       setBoatType]       = useState('motorized');
@@ -142,6 +151,7 @@ export default function RegisterScreen({ navigation }) {
         name:     fullName.trim(),
         email:    email.trim().toLowerCase(),
         phone:    phone.trim(),
+        district,
         password,
       };
       if (boatName.trim() && boatReg.trim()) {
@@ -342,6 +352,36 @@ export default function RegisterScreen({ navigation }) {
               returnKeyType="done"
               onSubmitEditing={handleRegister}
             />
+
+            {/* Coastal District Selector */}
+            <View style={{ marginBottom: 14 }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: C.textMuted, marginBottom: 6, textTransform: 'uppercase' }}>
+                {lang === 'ta' ? 'கடலோர மாவட்டம் *' : 'Coastal District *'}
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {COASTAL_DISTRICTS.map((d) => {
+                  const active = district === d;
+                  return (
+                    <TouchableOpacity
+                      key={d}
+                      onPress={() => setDistrict(d)}
+                      style={{
+                        paddingHorizontal: 14,
+                        paddingVertical: 8,
+                        borderRadius: 999,
+                        borderWidth: 1.5,
+                        borderColor: active ? C.primary : C.border,
+                        backgroundColor: active ? '#DFF3F5' : C.background,
+                      }}
+                    >
+                      <Text style={{ fontSize: 13, fontWeight: active ? '700' : '500', color: active ? C.primaryDark : C.text }}>
+                        {d}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
 
             {/* Terms */}
             <Text style={styles.terms}>{s.terms}</Text>

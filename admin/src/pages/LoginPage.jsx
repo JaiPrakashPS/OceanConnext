@@ -10,6 +10,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { getFriendlyError } from '../utils/errorHandler';
 import styles from './Login.module.css';
 
 export default function LoginPage() {
@@ -28,11 +29,7 @@ export default function LoginPage() {
       await login(email.trim(), password);
       navigate('/dashboard');
     } catch (err) {
-      if (!err.response) {
-        setError('Unable to reach backend server. Ensure API is running on port 5000.');
-      } else {
-        setError(err.response?.data?.message || err.message || 'Invalid credentials.');
-      }
+      setError(getFriendlyError(err, 'Invalid credentials.'));
     } finally {
       setLoading(false);
     }
@@ -134,16 +131,17 @@ export default function LoginPage() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
             <div
               style={{
-                width: 42,
-                height: 42,
+                width: 44,
+                height: 44,
                 borderRadius: 10,
-                background: 'color-mix(in srgb, var(--color-accent) 16%, transparent)',
+                background: 'color-mix(in srgb, var(--color-accent) 12%, transparent)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
+                overflow: 'hidden',
               }}
             >
-              <Compass size={22} color="var(--color-accent)" />
+              <img src="/logo1.png" alt="Ocean Connect Logo" style={{ width: 40, height: 40, objectFit: 'contain' }} />
             </div>
             <div>
               <h1 style={{ fontSize: 22 }}>Ocean Connect</h1>

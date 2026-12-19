@@ -7,6 +7,7 @@ import {
   StyleSheet,
   RefreshControl,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -191,14 +192,36 @@ export default function OfficerHomeScreen({ navigation }) {
     try {
       if (!isRefresh) setLoading(true);
       setError(null);
-      setOverview({
-        stats: {
-          totalFishermen: 0, activeSOS: 0, openIncidents: 0,
-          openComplaints: 0, totalBoats: 0, totalCatches: 0,
-          availableZones: 0, totalOfficers: 0,
-        },
-        recentSOS: [],
-      });
+      if (isConnected) {
+        const [analyticsRes, sosRes] = await Promise.all([
+          api.get(ENDPOINTS.ANALYTICS_OVERVIEW),
+          api.get(ENDPOINTS.SOS, { params: { limit: 5 } }),
+        ]);
+        const d = analyticsRes.data?.data || {};
+        const recentSOS = sosRes.data?.data || [];
+        setOverview({
+          stats: {
+            totalFishermen: d?.fishermen?.total ?? 0,
+            activeSOS: d?.sos?.pending ?? 0,
+            openIncidents: d?.complaints?.open ?? 0,
+            openComplaints: d?.complaints?.open ?? 0,
+            totalBoats: d?.boats?.total ?? 0,
+            totalCatches: d?.catches?.total ?? 0,
+            availableZones: d?.zones?.total ?? 0,
+            totalOfficers: d?.officers?.total ?? 0,
+          },
+          recentSOS,
+        });
+      } else {
+        setOverview({
+          stats: {
+            totalFishermen: 0, activeSOS: 0, openIncidents: 0,
+            openComplaints: 0, totalBoats: 0, totalCatches: 0,
+            availableZones: 0, totalOfficers: 0,
+          },
+          recentSOS: [],
+        });
+      }
     } catch (err) {
       setError(lang === 'ta' ? 'இணைப்பு இல்லை. உள்ளூர் தரவு காட்டப்படுகிறது' : 'Offline mode: local data is displayed');
     } finally {
@@ -246,9 +269,7 @@ export default function OfficerHomeScreen({ navigation }) {
 
   const actions = [
     { icon: 'warning', label: lang === 'ta' ? 'SOS கண்காணி' : 'Monitor SOS', color: THEME.danger, screen: 'SOSMonitor' },
-    { icon: 'ribbon', label: lang === 'ta' ? 'திட்டங்கள்' : 'Schemes', color: THEME.success, screen: 'SchemePublish' },
     { icon: 'pricetag', label: lang === 'ta' ? 'விலை நிலவரம்' : 'Prices', color: '#A78BFA', screen: 'PriceManage' },
-    { icon: 'megaphone', label: lang === 'ta' ? 'அறிவிப்பு' : 'Broadcast', color: THEME.secondary, screen: 'Broadcast' },
     { icon: 'navigate', label: lang === 'ta' ? 'வரைபடம்' : 'Map View', color: '#22D3EE', screen: 'MapView' },
     { icon: 'shield-checkmark', label: lang === 'ta' ? 'எல்லை எச்சரிக்கை' : 'Border Alert', color: '#38BDF8', screen: 'CrewStatus' },
     { icon: 'fish', label: lang === 'ta' ? 'மீன் பரிந்துரைகள்' : 'Fish Recommendations', color: '#10B981', screen: 'FishRecommendations' },
@@ -262,7 +283,7 @@ export default function OfficerHomeScreen({ navigation }) {
         </View>
       ) : weather ? (
         <LinearGradient
-          colors={['#1E293B', '#0F172A']}
+          colors={['#073B5C', '#087EAD']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.weatherGradient}
@@ -346,7 +367,7 @@ export default function OfficerHomeScreen({ navigation }) {
         <View style={styles.header}>
           <View style={styles.headerLeft}>
             <View style={styles.avatarCircle}>
-              <Ionicons name="shield-checkmark" size={28} color={THEME.primary} />
+              <Image source={require('../../../assets/logo1.png')} style={{ width: 36, height: 36 }} resizeMode="contain" />
             </View>
             <View>
               <Text style={styles.greeting}>{lang === 'ta' ? 'இனிய நாள், அதிகாரி' : 'Good day, Officer'}</Text>
@@ -826,12 +847,12 @@ const styles = StyleSheet.create({
   weatherTemp: {
     fontSize: 38,
     fontWeight: '800',
-    color: THEME.text,
+    color: '#FFFFFF',
   },
   weatherCondition: {
     fontSize: 14,
     fontWeight: '600',
-    color: THEME.textMuted,
+    color: '#DFF3F5',
     textTransform: 'capitalize',
   },
   weatherIcon: {
@@ -839,11 +860,11 @@ const styles = StyleSheet.create({
   },
   weatherStatsRow: {
     flexDirection: 'row',
-    backgroundColor: 'rgba(7, 13, 25, 0.45)',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     borderRadius: 14,
     paddingVertical: 12,
-    borderWidth: 0.5,
-    borderColor: THEME.border,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   weatherStatItem: {
     flex: 1,
@@ -853,11 +874,11 @@ const styles = StyleSheet.create({
   weatherStatValue: {
     fontSize: 12,
     fontWeight: '700',
-    color: THEME.text,
+    color: '#FFFFFF',
   },
   weatherStatLabel: {
     fontSize: 10,
-    color: THEME.textMuted,
+    color: '#DFF3F5',
     fontWeight: '500',
   },
   weatherStatDivider: {

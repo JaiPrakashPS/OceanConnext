@@ -25,7 +25,7 @@ const sosRequestSchema = new mongoose.Schema(
     },
     emergencyType: {
       type: String,
-      enum: ['medical', 'boat_breakdown', 'weather', 'capsized', 'lost', 'other'],
+      enum: ['medical', 'boat_breakdown', 'weather', 'capsized', 'fire', 'lost', 'other'],
       default: 'other',
     },
     status: {

@@ -1,7 +1,10 @@
+const mongoose = require('mongoose');
 const Catch = require('../models/Catch');
 const CatchReport = require('../models/CatchReport');
+const Boat = require('../models/Boat');
 const asyncHandler = require('../middleware/asyncHandler');
 const { paginate, paginateMeta } = require('../utils/paginate');
+const { getDistrictFishermanIds } = require('../utils/officerScope');
 const {
   SPECIES_CONFIG,
   haversineKm,
@@ -13,6 +16,18 @@ const { runAggregation } = require('../services/recommendationAggregator');
 const MAX_REPORTS_PER_DAY = 20;
 const MAX_BOAT_SPEED_KMH = 92; // ~50 knots
 const MAX_GPS_ACCURACY_M = 150;
+
+// Resolve a valid Mongo ObjectId for boat_id/boatId; ignores local-boat-* SQLite IDs
+const resolveValidBoatId = async (rawBoatId, userId) => {
+  if (rawBoatId && mongoose.Types.ObjectId.isValid(String(rawBoatId))) {
+    return rawBoatId;
+  }
+  if (userId) {
+    const boat = await Boat.findOne({ ownerId: userId, isActive: true }).select('_id');
+    if (boat) return boat._id;
+  }
+  return null;
+};
 
 // Map offline SQLite field names to MongoDB field names (legacy Catch)
 const mapOfflineRecord = (record) => ({
@@ -98,7 +113,7 @@ const validateCatchReport = async (report, userId) => {
       uuid: String(report.uuid),
       device_hash: deviceHash,
       fisherman_id: userId,
-      boat_id: report.boat_id || report.boatId || null,
+      boat_id: await resolveValidBoatId(report.boat_id || report.boatId, userId),
       species,
       quantity_kg: qty,
       gear: report.gear || 'gill_net',
@@ -121,7 +136,12 @@ const getCatches = asyncHandler(async (req, res) => {
   const { page, limit, skip } = paginate(req.query);
   const filter = {};
 
-  if (req.user.role === 'fisherman') filter.fishermenId = req.user._id;
+  if (req.user.role === 'fisherman') {
+    filter.fishermenId = req.user._id;
+  } else if (req.user.role === 'officer') {
+    const ids = await getDistrictFishermanIds(req.user);
+    if (ids !== null) filter.fishermenId = { $in: ids };
+  }
   if (req.query.species) filter.species = new RegExp(req.query.species, 'i');
   if (req.query.from) filter.catchDate = { $gte: new Date(req.query.from) };
   if (req.query.to) filter.catchDate = { ...filter.catchDate, $lte: new Date(req.query.to) };
@@ -156,7 +176,7 @@ const createCatch = asyncHandler(async (req, res) => {
     },
     catchDate: body.catchDate || body.catch_date || new Date(),
     notes: body.notes || null,
-    boatId: body.boatId || body.boat_id || null,
+    boatId: await resolveValidBoatId(body.boatId || body.boat_id, req.user._id),
   };
 
   const catchRecord = await Catch.create(catchData);
@@ -174,6 +194,7 @@ const syncCatches = asyncHandler(async (req, res) => {
   for (const record of records) {
     try {
       const mapped = mapOfflineRecord(record);
+      mapped.boatId = await resolveValidBoatId(mapped.boatId, req.user._id);
       const existing = mapped.localId
         ? await Catch.findOne({ fishermenId: req.user._id, localId: mapped.localId })
         : null;
@@ -251,6 +272,10 @@ const getBoatCatches = asyncHandler(async (req, res) => {
   const filter = { isSynthetic: false };
   if (boatId && boatId !== 'all') {
     filter.boat_id = boatId;
+  }
+  if (req.user.role === 'officer') {
+    const ids = await getDistrictFishermanIds(req.user);
+    if (ids !== null) filter.fisherman_id = { $in: ids };
   }
 
   const reports = await CatchReport.find(filter)

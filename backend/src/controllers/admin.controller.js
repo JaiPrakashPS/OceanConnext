@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const asyncHandler = require('../middleware/asyncHandler');
 const { paginate, paginateMeta } = require('../utils/paginate');
+const { getOfficerDistrict } = require('../utils/officerScope');
 
 const getOverview = asyncHandler(async (req, res) => {
   const Catch = require('../models/Catch');
@@ -25,6 +26,12 @@ const getUsers = asyncHandler(async (req, res) => {
   const { page, limit, skip } = paginate(req.query);
   const filter = {};
   if (req.query.role) filter.role = req.query.role;
+  if (req.user.role === 'officer') {
+    const district = await getOfficerDistrict(req.user);
+    if (district) {
+      filter.district = new RegExp(`^${district.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+    }
+  }
   if (req.query.search) {
     const re = new RegExp(req.query.search, 'i');
     filter.$or = [{ name: re }, { email: re }];
@@ -44,7 +51,7 @@ const createOfficer = asyncHandler(async (req, res) => {
   if (!name || !email || !password) return res.status(400).json({ success: false, message: 'Name, email and password are required.' });
   const existing = await User.findOne({ email });
   if (existing) return res.status(400).json({ success: false, message: 'Email already registered.' });
-  const user = await User.create({ name, email, passwordHash: password, phone, role: 'officer', preferredLanguage: preferredLanguage || 'ta', isActive: true, isVerified: true });
+  const user = await User.create({ name, email, passwordHash: password, phone, role: 'officer', preferredLanguage: preferredLanguage || 'ta', district: district ? district.trim() : '', isActive: true, isVerified: true });
   try {
     const FisheriesOfficer = require('../models/FisheriesOfficer');
     await FisheriesOfficer.create({ userId: user._id, designation: designation || 'Fisheries Inspector', district: district || '', badgeNo: badgeNumber || '' });

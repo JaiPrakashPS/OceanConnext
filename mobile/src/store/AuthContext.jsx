@@ -2,9 +2,11 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../api/axios';
 import { ENDPOINTS } from '../constants/api';
+import { getFriendlyError } from '../utils/errorHandler';
 import { setLanguage } from '../i18n';
 import {
   authenticateLocalUser,
+  clearCachedBoats,
   createLocalUser,
   getLocalUser,
   saveLocalBoat,
@@ -62,14 +64,13 @@ export const AuthProvider = ({ children }) => {
     } catch (apiError) {
       // If server responded with an auth/validation error (401/403/400), surface it directly
       if (apiError?.response) {
-        const msg = apiError.response.data?.message || 'Invalid email or password.';
-        throw new Error(msg);
+        throw new Error(getFriendlyError(apiError, 'Incorrect email or password.'));
       }
 
       // Network unreachable / offline: fall back to local SQLite user cache
       userData = authenticateLocalUser(normalizedEmail, password);
       if (!userData) {
-        throw new Error('Unable to reach server. Please check your connection or credentials.');
+        throw new Error(getFriendlyError(apiError, 'Unable to reach server. Check your Wi-Fi connection.'));
       }
     }
 
@@ -116,7 +117,7 @@ export const AuthProvider = ({ children }) => {
 
     saveLocalProfile(userData);
     if (data.boat) {
-      saveLocalBoat(data.boat);
+      saveLocalBoat(data.boat, userData.id);
     }
     await AsyncStorage.setItem('user', JSON.stringify(userData));
 
@@ -125,6 +126,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
+    try { clearCachedBoats(); } catch (_) {}
     await AsyncStorage.multiRemove(['accessToken', 'refreshToken', 'user']);
     setUser(null);
   };

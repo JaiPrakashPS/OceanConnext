@@ -80,7 +80,7 @@ export default function Layout() {
       <aside className={`${styles.sidebar} ${collapsed ? styles.sidebarCollapsed : ''}`}>
         <div className={styles.brand}>
           <div className={styles.logoMark} aria-hidden="true">
-            <Compass size={20} color="var(--color-accent)" />
+            <img src="/logo1.png" alt="Ocean Connect" style={{ width: 28, height: 28, objectFit: 'contain' }} />
           </div>
           {!collapsed && (
             <div className={styles.brandText}>

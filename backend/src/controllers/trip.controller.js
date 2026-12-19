@@ -1,8 +1,10 @@
+const mongoose = require('mongoose');
 const Trip = require('../models/Trip');
 const Boat = require('../models/Boat');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const asyncHandler = require('../middleware/asyncHandler');
+const { getDistrictFishermanIds } = require('../utils/officerScope');
 
 // POST /api/v1/trips/start
 const startTrip = asyncHandler(async (req, res) => {
@@ -23,7 +25,7 @@ const startTrip = asyncHandler(async (req, res) => {
     return res.json({ success: true, data: existing });
   }
 
-  let resolvedBoatId = boatId || null;
+  let resolvedBoatId = boatId && mongoose.Types.ObjectId.isValid(String(boatId)) ? boatId : null;
   if (!resolvedBoatId) {
     const boat = await Boat.findOne({ ownerId: req.user._id, isActive: true });
     if (boat) resolvedBoatId = boat._id;
@@ -169,6 +171,10 @@ const getMyTrips = asyncHandler(async (req, res) => {
 const getBoatCrewStatus = asyncHandler(async (req, res) => {
   const { boatId } = req.params;
   const filter = boatId && boatId !== 'all' ? { boatId } : {};
+  if (req.user.role === 'officer') {
+    const ids = await getDistrictFishermanIds(req.user);
+    if (ids !== null) filter.fishermanId = { $in: ids };
+  }
 
   // Fetch recent trips per fisherman
   const trips = await Trip.find(filter)

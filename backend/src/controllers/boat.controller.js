@@ -1,6 +1,7 @@
 const Boat = require('../models/Boat');
 const asyncHandler = require('../middleware/asyncHandler');
 const { paginate, paginateMeta } = require('../utils/paginate');
+const { getDistrictFishermanIds } = require('../utils/officerScope');
 
 // GET /api/v1/boats
 const getBoats = asyncHandler(async (req, res) => {
@@ -10,6 +11,9 @@ const getBoats = asyncHandler(async (req, res) => {
   // Fishermen see only their own boats
   if (req.user.role === 'fisherman') {
     filter.ownerId = req.user._id;
+  } else if (req.user.role === 'officer') {
+    const ids = await getDistrictFishermanIds(req.user);
+    if (ids !== null) filter.ownerId = { $in: ids };
   }
 
   if (req.query.type) filter.type = req.query.type;

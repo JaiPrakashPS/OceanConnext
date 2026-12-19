@@ -74,13 +74,13 @@ export const saveLocalProfile = (user) => {
   );
 };
 
-export const saveLocalBoat = (boat) => {
+export const saveLocalBoat = (boat, ownerId = null) => {
   const id = `local-boat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   getDatabase().runSync(
     `INSERT INTO boats_cache
-      (server_id, name, registration_no, type, capacity, is_active)
-     VALUES (?, ?, ?, ?, ?, 1)`,
-    [id, boat.name, boat.registrationNo, boat.type || 'motorized', boat.capacity || 1]
+      (server_id, name, registration_no, type, capacity, is_active, owner_id)
+     VALUES (?, ?, ?, ?, ?, 1, ?)`,
+    [id, boat.name, boat.registrationNo, boat.type || 'motorized', boat.capacity || 1, ownerId ? String(ownerId) : null]
   );
   return id;
 };
@@ -92,14 +92,15 @@ export const saveCatchOffline = (data) => {
   const result = db.runSync(
     `INSERT INTO catches_offline
       (species, species_tamil, quantity, weight, weight_unit, earnings,
-       catch_lat, catch_lng, catch_location_name, boat_id, notes, catch_date, sync_status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+       catch_lat, catch_lng, catch_location_name, boat_id, notes, catch_date, fisherman_id, sync_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
     [
       data.species, data.speciesTamil || null, data.quantity, data.weight,
       data.weightUnit || 'kg', data.earnings || 0,
       data.location?.lat || null, data.location?.lng || null,
       data.location?.name || null, data.boatId || null, data.notes || null,
       data.catchDate || new Date().toISOString(),
+      data.fishermanId ? String(data.fishermanId) : null,
     ]
   );
   return result.lastInsertRowId;
@@ -124,8 +125,14 @@ export const markCatchFailed = (localId, error) => {
   );
 };
 
-export const getAllCatches = (limit = 50) => {
+export const getAllCatches = (limit = 50, fishermanId = null) => {
   const db = getDatabase();
+  if (fishermanId) {
+    return db.getAllSync(
+      `SELECT * FROM catches_offline WHERE fisherman_id = ? ORDER BY catch_date DESC LIMIT ?`,
+      [String(fishermanId), limit]
+    );
+  }
   return db.getAllSync(
     `SELECT * FROM catches_offline ORDER BY catch_date DESC LIMIT ?`,
     [limit]
@@ -395,21 +402,29 @@ export const getCachedSchemes = () => {
 
 // ─── Boats ───────────────────────────────────────────────────────────────────
 
-export const cacheBoats = (boats) => {
+export const cacheBoats = (boats, ownerId = null) => {
   const db = getDatabase();
   db.runSync(`DELETE FROM boats_cache`);
   for (const b of boats) {
+    const resolvedOwner = b.ownerId?._id || b.ownerId || ownerId || null;
     db.runSync(
-      `INSERT OR REPLACE INTO boats_cache (server_id, name, registration_no, type, capacity, engine_no, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [b._id || b.id || null, b.name, b.registrationNo || b.registration_no || null, b.type || null, b.capacity || 0, b.engineNo || b.engine_no || null, b.isActive !== false ? 1 : 0]
+      `INSERT OR REPLACE INTO boats_cache (server_id, name, registration_no, type, capacity, engine_no, is_active, owner_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [b._id || b.id || null, b.name, b.registrationNo || b.registration_no || null, b.type || null, b.capacity || 0, b.engineNo || b.engine_no || null, b.isActive !== false ? 1 : 0, resolvedOwner ? String(resolvedOwner) : null]
     );
   }
 };
 
-export const getCachedBoats = () => {
+export const getCachedBoats = (ownerId = null) => {
   const db = getDatabase();
+  if (ownerId) {
+    return db.getAllSync(`SELECT * FROM boats_cache WHERE owner_id = ?`, [String(ownerId)]);
+  }
   return db.getAllSync(`SELECT * FROM boats_cache`);
+};
+
+export const clearCachedBoats = () => {
+  getDatabase().runSync(`DELETE FROM boats_cache`);
 };
 
 

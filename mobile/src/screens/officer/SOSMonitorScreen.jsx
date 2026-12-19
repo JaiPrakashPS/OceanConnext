@@ -276,14 +276,21 @@ export default function SOSMonitorScreen() {
   const fetchSOS = useCallback(async (isRefresh = false) => {
     try {
       if (!isRefresh) setLoading(true);
-      const list = getPendingSOS().map((item) => ({
-        _id: `local-sos-${item.local_id}`,
-        status: item.sync_status === 'failed' ? 'pending' : 'pending',
-        message: item.message,
-        emergencyType: item.emergency_type,
-        location: { lat: item.lat, lng: item.lng },
-        createdAt: item.created_at,
-      }));
+      let list = [];
+      if (isConnected) {
+        const res = await api.get(ENDPOINTS.SOS, { params: { limit: 100 } });
+        list = res.data?.data || res.data || [];
+      } else {
+        list = getPendingSOS().map((item) => ({
+          _id: `local-sos-${item.local_id}`,
+          isLocalOnly: true,
+          status: 'pending',
+          message: item.message,
+          emergencyType: item.emergency_type,
+          location: { lat: item.lat, lng: item.lng },
+          createdAt: item.created_at,
+        }));
+      }
 
       const grouped = {
         Received: list.filter((s) =>
@@ -298,7 +305,20 @@ export default function SOSMonitorScreen() {
       };
       setData(grouped);
     } catch {
-      setData({ Received: [], 'In Progress': [], Resolved: [] });
+      try {
+        const fallback = getPendingSOS().map((item) => ({
+          _id: `local-sos-${item.local_id}`,
+          isLocalOnly: true,
+          status: 'pending',
+          message: item.message,
+          emergencyType: item.emergency_type,
+          location: { lat: item.lat, lng: item.lng },
+          createdAt: item.created_at,
+        }));
+        setData({ Received: fallback, 'In Progress': [], Resolved: [] });
+      } catch {
+        setData({ Received: [], 'In Progress': [], Resolved: [] });
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -326,6 +346,10 @@ export default function SOSMonitorScreen() {
           text: t('common.confirm') || 'Confirm',
           style: 'default',
           onPress: async () => {
+            if (String(item._id).startsWith('local-sos-')) {
+              Alert.alert(t('common.error') || 'Error', 'Cannot update offline-only SOS record before it syncs.');
+              return;
+            }
             try {
               setUpdatingId(item._id);
               await api.put(`${ENDPOINTS.SOS || '/sos'}/${item._id}/status`, {
@@ -333,7 +357,8 @@ export default function SOSMonitorScreen() {
               });
               fetchSOS(true);
             } catch (err) {
-              Alert.alert(t('common.error') || 'Error', lang === 'ta' ? 'அவசர நிலையை புதுப்பிக்க முடியவில்லை.' : 'Failed to update SOS status.');
+              const msg = err?.response?.data?.message || (lang === 'ta' ? 'அவசர நிலையை புதுப்பிக்க முடியவில்லை.' : 'Failed to update SOS status.');
+              Alert.alert(t('common.error') || 'Error', msg);
             } finally {
               setUpdatingId(null);
             }

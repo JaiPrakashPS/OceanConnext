@@ -9,7 +9,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 
 // POST /api/v1/auth/register
 const register = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, role, preferredLanguage, boat } = req.body;
+  const { name, email, password, phone, role, preferredLanguage, district, boat } = req.body;
 
   // Only allow fisherman self-registration; officers created by admin
   const allowedRoles = ['fisherman'];
@@ -18,6 +18,8 @@ const register = asyncHandler(async (req, res) => {
     return res.status(400).json({ success: false, message: 'Boat name and registration number are both required.' });
   }
 
+  const normalizedDistrict = district ? String(district).trim() : '';
+
   const user = await User.create({
     name,
     email,
@@ -25,11 +27,12 @@ const register = asyncHandler(async (req, res) => {
     phone,
     role: userRole,
     preferredLanguage: preferredLanguage || 'ta',
+    district: normalizedDistrict,
   });
 
   // Create profile for fisherman
   if (userRole === 'fisherman') {
-    await FishermenProfile.create({ userId: user._id });
+    await FishermenProfile.create({ userId: user._id, district: normalizedDistrict });
     if (boat?.name || boat?.registrationNo) {
       await Boat.create({
         ownerId: user._id,
@@ -48,7 +51,7 @@ const register = asyncHandler(async (req, res) => {
     success: true,
     message: 'Registration successful.',
     data: {
-      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, district: user.district },
       ...tokens,
     },
   });
@@ -60,8 +63,13 @@ const login = asyncHandler(async (req, res) => {
 
   const user = await User.findOne({ email }).select('+passwordHash');
 
-  if (!user || !(await user.comparePassword(password))) {
-    return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+  if (!user) {
+    return res.status(401).json({ success: false, message: 'No account found with this email address.' });
+  }
+
+  const isMatch = await user.comparePassword(password);
+  if (!isMatch) {
+    return res.status(401).json({ success: false, message: 'Incorrect password. Please check your password and try again.' });
   }
 
   if (!user.isActive) {
@@ -77,7 +85,7 @@ const login = asyncHandler(async (req, res) => {
     success: true,
     message: 'Login successful.',
     data: {
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, preferredLanguage: user.preferredLanguage },
+      user: { id: user._id, name: user.name, email: user.email, role: user.role, preferredLanguage: user.preferredLanguage, district: user.district || '' },
       ...tokens,
     },
   });

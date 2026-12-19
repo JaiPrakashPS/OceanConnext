@@ -42,6 +42,11 @@ const userSchema = new mongoose.Schema(
       enum: ['en', 'ta'],
       default: 'ta',
     },
+    district: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     isActive: {
       type: Boolean,
       default: true,

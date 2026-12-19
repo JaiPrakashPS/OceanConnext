@@ -6,7 +6,7 @@ const { getNotifications, broadcastNotification, markAsRead } = require('../cont
 
 router.use(authenticate);
 router.get('/', getNotifications);
-router.post('/broadcast', authorize('officer', 'admin'), broadcastNotification);
+router.post('/broadcast', authorize('admin'), broadcastNotification);
 router.put('/:id/read', markAsRead);
 
 module.exports = router;

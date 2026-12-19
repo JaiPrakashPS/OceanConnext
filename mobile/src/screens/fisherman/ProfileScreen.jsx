@@ -96,16 +96,31 @@ export default function ProfileScreen({ navigation }) {
   const loadProfile = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     try {
+      const cached = getCachedBoats(user?.id) || [];
       setProfile({ user, profile: {} });
-      setBoats(getCachedBoats() || []);
+      setBoats(cached);
+
+      const [profRes, boatsRes] = await Promise.all([
+        api.get(ENDPOINTS.MY_PROFILE).catch(() => null),
+        api.get(ENDPOINTS.BOATS).catch(() => null),
+      ]);
+
+      if (profRes?.data?.data) {
+        setProfile(profRes.data.data);
+      }
+      if (boatsRes?.data?.data) {
+        const ownedBoats = boatsRes.data.data;
+        setBoats(ownedBoats);
+        cacheBoats(ownedBoats, user?.id);
+      }
     } catch {
       setProfile({ user, profile: {} });
-      setBoats([]);
+      setBoats(getCachedBoats(user?.id) || []);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [isConnected, logout]);
+  }, [user]);
 
   useEffect(() => {
     // Wait for auth restore to complete and ensure a user is present before
