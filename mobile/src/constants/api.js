@@ -11,7 +11,7 @@ const getMetroHost = () => {
       }
     }
   } catch (_) {}
-  return '10.114.182.123';
+  return '10.196.76.123';
 };
 
 export const API_BASE_URL = `http://${getMetroHost()}:5000/api/v1`;
@@ -89,6 +89,10 @@ export const ENDPOINTS = {
   FEEDBACK: '/feedback',
   BOAT_CATCHES: (boatId) => `/boat/${boatId}/catches`,
   CATCH_FLAG: (uuid) => `/catches/${uuid}`,
+
+  // Daily FMPIS Harbour Prices (Tamil Nadu)
+  HARBOUR_PRICES_LATEST: '/harbour-prices/latest',
+  HARBOUR_PRICES_MARKETS: '/harbour-prices/markets',
   ANALYTICS_SOS: '/analytics/sos',
   ANALYTICS_INCIDENTS: '/analytics/incidents',
 

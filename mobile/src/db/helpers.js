@@ -616,3 +616,48 @@ export const getCachedRecommendations = () => {
     border_suppressed: r.border_suppressed === 1,
   }));
 };
+
+
+// ─── Daily FMPIS Harbour Prices Cache ────────────────────────────────────────
+
+export const cacheHarbourPrices = (market, rows = []) => {
+  const db = getDatabase();
+  db.runSync(`DELETE FROM harbour_prices_cache WHERE market = ?`, [market]);
+  for (const r of rows) {
+    db.runSync(
+      `INSERT INTO harbour_prices_cache
+        (state, market, species, small, medium, large, updated_on, retrieved_at, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        r.state || 'Tamil Nadu',
+        r.market || market,
+        r.species,
+        r.small ?? null,
+        r.medium ?? null,
+        r.large ?? null,
+        r.updatedOn || null,
+        r.retrievedAt || null,
+        r.source || 'FMPIS scrape',
+      ]
+    );
+  }
+};
+
+export const getCachedHarbourPrices = (market) => {
+  const db = getDatabase();
+  const rows = db.getAllSync(
+    `SELECT * FROM harbour_prices_cache WHERE market = ? ORDER BY species ASC`,
+    [market]
+  );
+  return rows.map((r) => ({
+    state: r.state,
+    market: r.market,
+    species: r.species,
+    small: r.small,
+    medium: r.medium,
+    large: r.large,
+    updatedOn: r.updated_on,
+    retrievedAt: r.retrieved_at,
+    source: r.source,
+  }));
+};

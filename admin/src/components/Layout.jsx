@@ -14,6 +14,7 @@ import {
   Landmark,
   Megaphone,
   ClipboardList,
+  IndianRupee,
   Search,
   Sun,
   Moon,
@@ -39,6 +40,7 @@ const NAV_ITEMS = [
   { to: '/schemes', label: 'Gov. Schemes', Icon: Landmark },
   { to: '/notifications', label: 'Broadcasts', Icon: Megaphone },
   { to: '/data-health', label: 'Data Health', Icon: Database },
+  { to: '/price-status', label: 'FMPIS Prices', Icon: IndianRupee },
   { to: '/audit-logs', label: 'Audit Logs', Icon: ClipboardList },
   { to: '/settings', label: 'Settings', Icon: Settings },
 ];
@@ -54,6 +56,7 @@ const PAGE_TITLES = {
   '/schemes': 'Government Schemes',
   '/notifications': 'Broadcasts & Alerts',
   '/data-health': 'Data Health',
+  '/price-status': 'FMPIS Daily Price Status',
   '/audit-logs': 'Audit Logs',
   '/settings': 'Settings',
 };

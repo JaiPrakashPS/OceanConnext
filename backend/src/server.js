@@ -5,6 +5,8 @@ const { port } = require('./config/env');
 
 const { seedHistoricalPrices, syncDailyPrices } = require('./services/fmpis.service');
 const { runAggregation } = require('./services/recommendationAggregator');
+const cron = require('node-cron');
+const { runFmpisScraper } = require('./services/fmpisScraper.service');
 
 const startServer = async () => {
   await connectDB();
@@ -30,6 +32,20 @@ const startServer = async () => {
       console.error('❌ Recommendation aggregation error:', err.message);
     }
   }, 6 * 60 * 60 * 1000);
+
+  // Schedule daily FMPIS price scraper at 07:30 IST (Section 8 S1)
+  cron.schedule(
+    '30 7 * * *',
+    async () => {
+      try {
+        console.log('🐟 Running scheduled 07:30 IST FMPIS price scraper...');
+        await runFmpisScraper();
+      } catch (err) {
+        console.error('❌ FMPIS scraper error:', err.message);
+      }
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
 
   const server = app.listen(port, () => {
     console.log(`\n🚀 KadalThunai API running on port ${port}`);

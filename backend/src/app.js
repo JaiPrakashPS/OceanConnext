@@ -24,6 +24,7 @@ const boundaryRoutes = require('./routes/boundary.routes');
 const borderConsentRoutes = require('./routes/borderConsent.routes');
 const tripRoutes = require('./routes/trip.routes');
 const recommendationRoutes = require('./routes/recommendation.routes');
+const harbourPriceRoutes = require('./routes/harbourPrice.routes');
 const authenticate = require('./middleware/authenticate');
 const authorize = require('./middleware/authorize');
 const { submitFeedback } = require('./controllers/recommendation.controller');
@@ -101,6 +102,7 @@ app.use(`${API_PREFIX}/boundary`, boundaryRoutes);
 app.use(`${API_PREFIX}/consent`, borderConsentRoutes);
 app.use(`${API_PREFIX}/trips`, tripRoutes);
 app.use(`${API_PREFIX}/recommendations`, recommendationRoutes);
+app.use(`${API_PREFIX}/harbour-prices`, harbourPriceRoutes);
 app.post(`${API_PREFIX}/feedback`, authenticate, authorize('fisherman'), submitFeedback);
 app.get(`${API_PREFIX}/boat/:boatId/catches`, authenticate, authorize('officer', 'admin'), getBoatCatches);
 

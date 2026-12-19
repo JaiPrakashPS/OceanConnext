@@ -7,741 +7,391 @@ import {
   StyleSheet,
   TextInput,
   RefreshControl,
-  ActivityIndicator,
   FlatList,
-  Modal,
-  Pressable,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Search, RefreshCw, AlertTriangle, ArrowLeftRight, Info } from 'lucide-react-native';
 import api from '../../api/axios';
 import { ENDPOINTS } from '../../constants/api';
-import { getCachedMarketPrices, cacheMarketPrices } from '../../db/helpers';
-import { useNetwork } from '../../store/NetworkContext';
-import { useLanguage } from '../../store/LanguageContext';
+import { getCachedHarbourPrices, cacheHarbourPrices } from '../../db/helpers';
+import { CustomHeader, EmptyState, StatusBadge } from '../../components/ui';
 import { COLORS, SPACING, RADIUS, SHADOWS } from '../../constants/colors';
 
-const translateDistrict = (d, lang) => {
-  if (lang !== 'ta') return d;
-  const mapping = {
-    'All Districts': 'அனைத்து மாவட்டங்கள்',
-    'Chennai': 'சென்னை',
-    'Cuddalore': 'கடலூர்',
-    'Nagapattinam': 'நாகப்பட்டினம்',
-    'Ramanathapuram': 'இராமநாதபுரம்',
-    'Thoothukudi': 'தூத்துக்குடி',
-    'Tirunelveli': 'திருநெல்வேலி',
-    'Kanyakumari': 'கன்னியாகுமரி',
-    'Villupuram': 'விழுப்புரம்',
-    'Thanjavur': 'தஞ்சாவூர்',
-    'Pudukkottai': 'புதுக்கோட்டை',
-  };
-  return mapping[d] || d;
-};
-
-const translateSortOption = (value, lang) => {
-  const mapping = {
-    'price_desc': lang === 'ta' ? 'விலை: அதிகத்திலிருந்து குறைவு' : 'Price: High to Low',
-    'price_asc': lang === 'ta' ? 'விலை: குறைவிலிருந்து அதிகம்' : 'Price: Low to High',
-    'name_asc': lang === 'ta' ? 'வகைகள் A–Z' : 'Species A–Z',
-    'recent': lang === 'ta' ? 'சமீபத்தியது' : 'Most Recent',
-  };
-  return mapping[value] || value;
-};
-
-const DISTRICTS = [
-  'All Districts',
-  'Chennai',
-  'Cuddalore',
+const DEFAULT_MARKETS = [
+  'Chennai (Kasimedu)',
+  'Chennai (Chintadripet)',
+  'Tiruvallur (Ennore)',
+  'Chengalpattu (Kovalam)',
+  'Cuddalore Harbour',
   'Nagapattinam',
-  'Ramanathapuram',
+  'Mayiladuthurai (Poompuhar)',
+  'Pudukkottai (Kottaipattinam)',
+  'Ramanathapuram (Rameswaram)',
+  'Ramanathapuram (Mandapam)',
   'Thoothukudi',
-  'Tirunelveli',
-  'Kanyakumari',
-  'Villupuram',
-  'Thanjavur',
-  'Pudukkottai',
+  'Tirunelveli (Uvari)',
+  'Kanyakumari (Chinnamuttom)',
+  'Kanyakumari (Colachel)',
 ];
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
-const SORT_OPTIONS = [
-  { label: 'Price: High to Low', value: 'price_desc' },
-  { label: 'Price: Low to High', value: 'price_asc' },
-  { label: 'Species A–Z', value: 'name_asc' },
-  { label: 'Most Recent', value: 'recent' },
-];
-
-const THEME = {
-  background: '#F4F8FB',
-  surface: '#FFFFFF',
-  primary: '#087EAD',
-  secondary: '#F59E0B',
-  text: '#102A43',
-  textMuted: '#94A3B8',
-  border: '#E2E8F0',
-  success: '#22C55E',
-  danger: '#EF4444',
-  card: '#112352',
-};
-
-const normalizePrice = (p) => {
-  const fishName = p.fishName || p.species || 'Unknown';
-  const fishNameTamil = p.fishNameTamil || p.speciesTamil || p.species_tamil || '';
-  const wholesalePrice = p.wholesalePrice !== undefined ? p.wholesalePrice : (p.minPrice || p.min_price || 0);
-  const retailPrice = p.retailPrice !== undefined ? p.retailPrice : (p.price || 0);
-  const market = p.market || 'Unknown';
-  const district = p.district || 'Unknown';
-  const date = p.date || p.priceDate || p.price_date || new Date().toISOString();
-
-  // Compute mock yesterday_price based on date
-  const day = new Date(date).getDate();
-  const diff = Math.sin(day) * (retailPrice * 0.04);
-  const yesterday_price = retailPrice - diff;
-
-  return {
-    id: p._id || p.server_id || p.id,
-    fishName,
-    fishNameTamil,
-    wholesalePrice,
-    retailPrice,
-    market,
-    district,
-    date,
-    yesterday_price
-  };
-};
+const FMPIS_DISCLAIMER =
+  'Prices shown are daily figures from the Fish Market Price Information System of the National Fisheries Development Board (source: fmpisnfdb.in), retrieved by this student project. They are averages and may differ from the price you receive on the day of sale, depending on quality, size and market conditions. Check the "Updated on" date before you decide where to land. This app is not affiliated with NFDB or the Department of Fisheries.';
 
 export default function MarketPriceScreen({ navigation }) {
-  const { isConnected } = useNetwork();
-  const { t, lang } = useLanguage();
+  const [markets, setMarkets] = useState(DEFAULT_MARKETS);
+  const [selectedMarket, setSelectedMarket] = useState(DEFAULT_MARKETS[0]);
+  const [compareMode, setCompareMode] = useState(false);
+  const [compareMarket, setCompareMarket] = useState(DEFAULT_MARKETS[1]);
   const [prices, setPrices] = useState([]);
-  const [filtered, setFiltered] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [comparePrices, setComparePrices] = useState([]);
+  const [search, setSearch] = useState('');
+  const [lastChecked, setLastChecked] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [isOffline, setIsOffline] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDistrict, setSelectedDistrict] = useState('All Districts');
-  const [sortBy, setSortBy] = useState('recent');
-  const [showDistrictModal, setShowDistrictModal] = useState(false);
-  const [showSortModal, setShowSortModal] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const fetchPrices = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
+  const loadMarketPrices = useCallback(async (marketName, forceFetch = false) => {
+    setLoading(true);
+    // 1. Load local SQLite cache first (instant, Section 9.7)
+    const cached = getCachedHarbourPrices(marketName);
+    if (cached.length > 0) {
+      setPrices(cached);
+    } else {
+      setPrices([]);
+    }
 
     try {
-      const cached = await getCachedMarketPrices();
-      const normalized = (cached || []).map(normalizePrice);
-      setPrices(normalized);
-      setIsOffline(true);
-    } catch (err) {
-      try {
-        const cached = await getCachedMarketPrices();
-        const normalized = (cached || []).map(normalizePrice);
-        setPrices(normalized);
-        setIsOffline(true);
-      } catch {
-        setPrices([]);
-        setIsOffline(true);
+      const lastKey = `fmpis_last_fetch_${marketName}`;
+      const lastTsStr = await AsyncStorage.getItem(lastKey);
+      const lastTs = lastTsStr ? Number(lastTsStr) : 0;
+      if (lastTs) setLastChecked(new Date(lastTs).toISOString());
+
+      // A2: Fetch when online at most once every 12h, or on pull-to-refresh
+      if (forceFetch || Date.now() - lastTs > TWELVE_HOURS_MS || cached.length === 0) {
+        const res = await api.get(ENDPOINTS.HARBOUR_PRICES_LATEST, {
+          params: { market: marketName },
+        });
+        const list = res.data?.data || [];
+        const nowTs = Date.now();
+        await AsyncStorage.setItem(lastKey, String(nowTs));
+        setLastChecked(new Date(nowTs).toISOString());
+        if (list.length > 0) {
+          setPrices(list);
+          cacheHarbourPrices(marketName, list);
+        }
       }
+    } catch (_) {
+      // Offline: keep cached data
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [isConnected]);
+  }, []);
 
   useEffect(() => {
-    fetchPrices();
-  }, [fetchPrices]);
+    (async () => {
+      try {
+        const res = await api.get(ENDPOINTS.HARBOUR_PRICES_MARKETS);
+        const list = (res.data?.data || []).map((m) => m.market);
+        if (list.length > 0) {
+          setMarkets(list);
+          if (!list.includes(selectedMarket)) setSelectedMarket(list[0]);
+          if (list[1]) setCompareMarket(list[1]);
+        }
+      } catch (_) {}
+    })();
+  }, []);
 
   useEffect(() => {
-    let result = [...prices];
+    loadMarketPrices(selectedMarket, false);
+  }, [selectedMarket, loadMarketPrices]);
 
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      result = result.filter(
-        (item) =>
-          item.fishName?.toLowerCase().includes(q) ||
-          item.fishNameTamil?.toLowerCase().includes(q) ||
-          item.market?.toLowerCase().includes(q),
-      );
-    }
+  useEffect(() => {
+    if (!compareMode) return;
+    const cached = getCachedHarbourPrices(compareMarket);
+    if (cached.length > 0) setComparePrices(cached);
+    api
+      .get(ENDPOINTS.HARBOUR_PRICES_LATEST, { params: { market: compareMarket } })
+      .then((res) => {
+        const list = res.data?.data || [];
+        if (list.length > 0) {
+          setComparePrices(list);
+          cacheHarbourPrices(compareMarket, list);
+        }
+      })
+      .catch(() => {});
+  }, [compareMode, compareMarket]);
 
-    if (selectedDistrict !== 'All Districts') {
-      result = result.filter((item) => item.district === selectedDistrict);
-    }
+  const newestUpdatedOn = prices.reduce((best, p) => {
+    if (!p.updatedOn) return best;
+    return !best || new Date(p.updatedOn) > new Date(best) ? p.updatedOn : best;
+  }, null);
 
-    switch (sortBy) {
-      case 'price_desc':
-        result.sort((a, b) => b.retailPrice - a.retailPrice);
-        break;
-      case 'price_asc':
-        result.sort((a, b) => a.retailPrice - b.retailPrice);
-        break;
-      case 'name_asc':
-        result.sort((a, b) =>
-          (a.fishName || '').localeCompare(b.fishName || ''),
-        );
-        break;
-      case 'recent':
-        result.sort(
-          (a, b) => new Date(b.date) - new Date(a.date),
-        );
-        break;
-      default:
-        break;
-    }
+  const isStale = newestUpdatedOn
+    ? (Date.now() - new Date(newestUpdatedOn).getTime()) / (1000 * 60 * 60 * 24) > 2
+    : false;
 
-    setFiltered(result);
-  }, [prices, searchQuery, selectedDistrict, sortBy]);
+  const filtered = prices.filter(
+    (p) => !search || p.species?.toLowerCase().includes(search.toLowerCase())
+  );
 
-  const formatTime = (isoString) => {
-    if (!isoString) return '—';
-    const d = new Date(isoString);
-    const now = new Date();
-    const diffMs = now - d;
-    const diffH = Math.floor(diffMs / 3600000);
-    if (diffH < 1) return lang === 'ta' ? 'இப்போது' : 'Just now';
-    if (diffH < 24) return lang === 'ta' ? `${diffH} மணி நேரம் முன்` : `${diffH}h ago`;
-    const diffD = Math.floor(diffH / 24);
-    if (diffD === 1) return lang === 'ta' ? 'நேற்று' : 'Yesterday';
-    return lang === 'ta' ? `${diffD} நாட்களுக்கு முன்` : `${diffD}d ago`;
-  };
+  const renderPriceCard = ({ item }) => {
+    const compItem = compareMode
+      ? comparePrices.find((c) => c.species?.toLowerCase() === item.species?.toLowerCase())
+      : null;
 
-  const renderTrend = (item) => {
-    if (item.yesterday_price == null || item.retailPrice == null) return null;
-    const diff = item.retailPrice - item.yesterday_price;
-    if (diff === 0) return null;
-    const isUp = diff > 0;
     return (
-      <View style={[styles.trendBadge, { backgroundColor: isUp ? '#22C55E22' : '#EF444422' }]}>
-        <Ionicons
-          name={isUp ? 'trending-up' : 'trending-down'}
-          size={12}
-          color={isUp ? THEME.success : THEME.danger}
-        />
-        <Text style={[styles.trendText, { color: isUp ? THEME.success : THEME.danger }]}>
-          ₹{Math.abs(diff).toFixed(0)}
+      <View style={styles.card}>
+        <View style={styles.cardTop}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.species}>{item.species}</Text>
+            <Text style={styles.sourceText}>Source: FMPIS (NFDB)</Text>
+          </View>
+          <StatusBadge
+            label={item.updatedOn ? `Updated ${new Date(item.updatedOn).toLocaleDateString('en-IN')}` : 'No Date'}
+            variant={isStale ? 'caution' : 'info'}
+          />
+        </View>
+
+        <View style={styles.gradeRow}>
+          <View style={styles.gradeBox}>
+            <Text style={styles.gradeLabel}>Small</Text>
+            <Text style={styles.gradeVal}>{item.small ? `₹${item.small}` : '—'}</Text>
+          </View>
+          <View style={styles.gradeBox}>
+            <Text style={styles.gradeLabel}>Medium</Text>
+            <Text style={styles.gradeVal}>{item.medium ? `₹${item.medium}` : '—'}</Text>
+          </View>
+          <View style={styles.gradeBox}>
+            <Text style={styles.gradeLabel}>Large</Text>
+            <Text style={styles.gradeVal}>{item.large ? `₹${item.large}` : '—'}</Text>
+          </View>
+        </View>
+
+        {compareMode && (
+          <View style={styles.compareBox}>
+            <Text style={styles.compareTitle}>
+              {compareMarket} ({compItem?.updatedOn ? new Date(compItem.updatedOn).toLocaleDateString('en-IN') : 'No data'}):
+            </Text>
+            <Text style={styles.compareVals}>
+              S: {compItem?.small ? `₹${compItem.small}` : '—'}  ·  M: {compItem?.medium ? `₹${compItem.medium}` : '—'}  ·  L: {compItem?.large ? `₹${compItem.large}` : '—'}
+            </Text>
+          </View>
+        )}
+
+        <Text style={styles.metaNote}>
+          Checked: {item.retrievedAt ? new Date(item.retrievedAt).toLocaleString('en-IN') : lastChecked ? new Date(lastChecked).toLocaleString('en-IN') : 'Cached'} · Prices/kg may differ on day of sale.
         </Text>
       </View>
     );
   };
 
-  const renderPriceCard = ({ item }) => {
-    const speciesName = lang === 'ta'
-      ? (item.fishNameTamil || item.fishName || 'தெரியாத வகை')
-      : (item.fishName || 'Unknown');
-    const speciesSub = lang === 'ta' && item.fishNameTamil ? item.fishName : (item.fishNameTamil || '');
-
-    return (
-      <View style={styles.priceCard}>
-        <View style={styles.cardHeader}>
-          <View style={styles.speciesInfo}>
-            <Text style={styles.speciesName}>{speciesName}</Text>
-            {speciesSub ? <Text style={styles.speciesTamil}>{speciesSub}</Text> : null}
-          </View>
-          <View style={styles.priceBlock}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.priceLabel}>{lang === 'ta' ? 'மொத்த விலை' : 'Wholesale'}</Text>
-                <Text style={[styles.priceValue, { color: THEME.text }]}>
-                  ₹{item.wholesalePrice}
-                </Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={styles.priceLabel}>{lang === 'ta' ? 'சில்லறை விலை' : 'Retail'}</Text>
-                <Text style={styles.priceValue}>
-                  ₹{item.retailPrice}
-                </Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4, justifyContent: 'flex-end' }}>
-              <Text style={styles.priceUnit}>/{t('market.perKg') || 'kg'}</Text>
-              {renderTrend(item)}
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.divider} />
-
-        <View style={styles.cardFooter}>
-          <View style={styles.footerItem}>
-            <Ionicons name="storefront-outline" size={13} color={THEME.textMuted} />
-            <Text style={styles.footerText}>{item.market || '—'}</Text>
-          </View>
-          <View style={styles.footerItem}>
-            <Ionicons name="location-outline" size={13} color={THEME.textMuted} />
-            <Text style={styles.footerText}>{translateDistrict(item.district, lang) || '—'}</Text>
-          </View>
-          <View style={styles.footerItem}>
-            <Ionicons name="time-outline" size={13} color={THEME.textMuted} />
-            <Text style={styles.footerText}>{formatTime(item.date)}</Text>
-          </View>
-        </View>
-      </View>
-    );
-  };
-
-  const currentSortLabel = translateSortOption(sortBy, lang);
-
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation?.goBack()} style={styles.backBtn}>
-          <Ionicons name="arrow-back" size={22} color={THEME.text} />
-        </TouchableOpacity>
-        <View>
-          <Text style={styles.headerTitle}>{t('market.title') || 'Market Prices'}</Text>
-          <Text style={styles.headerSub}>{lang === 'ta' ? 'அதிகாரப்பூர்வ சந்தை மீன் விலைகள்' : 'Official market fish prices'}</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <Ionicons name="fish-outline" size={22} color={THEME.primary} />
-        </View>
-      </View>
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <CustomHeader
+        title="Tamil Nadu Market Prices"
+        subtitle={
+          newestUpdatedOn
+            ? `Prices updated on: ${new Date(newestUpdatedOn).toLocaleDateString('en-IN')}`
+            : 'Daily FMPIS (NFDB) Price Board'
+        }
+        onBack={() => navigation.goBack()}
+        rightAction={
+          <TouchableOpacity
+            onPress={() => setCompareMode(!compareMode)}
+            style={styles.compareBtn}
+          >
+            <ArrowLeftRight size={15} color="#FFFFFF" />
+            <Text style={styles.compareBtnText}>{compareMode ? 'Single' : 'Compare'}</Text>
+          </TouchableOpacity>
+        }
+      />
 
-      {/* Offline Banner */}
-      {isOffline && (
-        <View style={styles.offlineBanner}>
-          <Ionicons name="cloud-offline-outline" size={15} color={THEME.secondary} />
-          <Text style={styles.offlineBannerText}>{lang === 'ta' ? 'ஆஃப்லைன் தரவு காட்டப்படுகிறது' : 'Showing cached data'}</Text>
+      {/* Stale warning (> 2 days old, A4) */}
+      {isStale && (
+        <View style={styles.staleBanner}>
+          <AlertTriangle size={16} color="#92400E" />
+          <Text style={styles.staleText}>Prices may be out of date (more than 2 days old)</Text>
         </View>
       )}
 
-      {/* Search Bar */}
-      <View style={styles.searchContainer}>
-        <Ionicons name="search-outline" size={18} color={THEME.textMuted} style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder={lang === 'ta' ? 'வகை அல்லது சந்தையைத் தேடுங்கள்...' : 'Search species or market...'}
-          placeholderTextColor={THEME.textMuted}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          returnKeyType="search"
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={18} color={THEME.textMuted} />
-          </TouchableOpacity>
+      {/* Tamil Nadu Market Selector (No state selector per Revision 0.2) */}
+      <View style={styles.marketBar}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 8 }}>
+          {markets.map((m) => {
+            const active = selectedMarket === m;
+            return (
+              <TouchableOpacity
+                key={m}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setSelectedMarket(m)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {compareMode && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 14, gap: 8, marginTop: 8 }}>
+            <Text style={{ alignSelf: 'center', fontSize: 12, color: COLORS.slate, fontWeight: '600' }}>vs:</Text>
+            {markets.filter((m) => m !== selectedMarket).map((m) => {
+              const active = compareMarket === m;
+              return (
+                <TouchableOpacity
+                  key={m}
+                  style={[styles.chip, active && { backgroundColor: COLORS.teal, borderColor: COLORS.teal }]}
+                  onPress={() => setCompareMarket(m)}
+                >
+                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{m}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         )}
       </View>
 
-      {/* Filters Row */}
-      <View style={styles.filtersRow}>
-        <TouchableOpacity
-          style={styles.filterChip}
-          onPress={() => setShowDistrictModal(true)}
-        >
-          <Ionicons name="location-outline" size={14} color={THEME.primary} />
-          <Text style={styles.filterChipText} numberOfLines={1}>
-            {selectedDistrict === 'All Districts' ? (lang === 'ta' ? 'மாவட்டம்' : 'District') : translateDistrict(selectedDistrict, lang)}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color={THEME.primary} />
+      {/* Search */}
+      <View style={styles.searchWrap}>
+        <Search size={16} color={COLORS.slate} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search fish species..."
+          placeholderTextColor={COLORS.slate}
+          value={search}
+          onChangeText={setSearch}
+        />
+        <TouchableOpacity onPress={() => { setRefreshing(true); loadMarketPrices(selectedMarket, true); }}>
+          <RefreshCw size={17} color={COLORS.oceanBlue} />
         </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.filterChip}
-          onPress={() => setShowSortModal(true)}
-        >
-          <Ionicons name="swap-vertical-outline" size={14} color={THEME.primary} />
-          <Text style={styles.filterChipText} numberOfLines={1}>
-            {currentSortLabel}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color={THEME.primary} />
-        </TouchableOpacity>
-
-        <View style={styles.countBadge}>
-          <Text style={styles.countText}>{filtered.length}</Text>
-        </View>
       </View>
 
-      {/* Content */}
-      {loading ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={THEME.primary} />
-          <Text style={styles.loadingText}>{lang === 'ta' ? 'விலைகளை ஏற்றுகிறது...' : 'Loading prices...'}</Text>
-        </View>
-      ) : filtered.length === 0 ? (
-        <View style={styles.centered}>
-          <Ionicons name="fish-outline" size={56} color={THEME.border} />
-          <Text style={styles.emptyTitle}>{t('market.noData') || 'No prices found'}</Text>
-          <Text style={styles.emptySubtitle}>
-            {lang === 'ta' ? 'உங்கள் தேடல் அல்லது மாவட்ட வடிகட்டியை மாற்றவும்' : 'Try adjusting your search or district filter'}
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={filtered}
-          keyExtractor={(item, index) => item.id?.toString() || index.toString()}
-          renderItem={renderPriceCard}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => fetchPrices(true)}
-              tintColor={THEME.primary}
-              colors={[THEME.primary]}
+      <FlatList
+        data={filtered}
+        keyExtractor={(item, idx) => `${item.market}_${item.species}_${idx}`}
+        renderItem={renderPriceCard}
+        contentContainerStyle={{ padding: SPACING.md, paddingBottom: 32 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => { setRefreshing(true); loadMarketPrices(selectedMarket, true); }}
+            colors={[COLORS.oceanBlue]}
+          />
+        }
+        ListEmptyComponent={
+          !loading ? (
+            <EmptyState
+              title="No prices saved yet."
+              subtitle="Connect to the internet to load prices."
             />
-          }
-        />
-      )}
-
-      {/* District Modal */}
-      <Modal
-        visible={showDistrictModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowDistrictModal(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowDistrictModal(false)}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>{lang === 'ta' ? 'மாவட்டத்தைத் தேர்ந்தெடுக்கவும்' : 'Select District'}</Text>
-            <ScrollView showsVerticalScrollIndicator={false}>
-              {DISTRICTS.map((d) => (
-                <TouchableOpacity
-                  key={d}
-                  style={[
-                    styles.modalOption,
-                    selectedDistrict === d && styles.modalOptionSelected,
-                  ]}
-                  onPress={() => {
-                    setSelectedDistrict(d);
-                    setShowDistrictModal(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.modalOptionText,
-                      selectedDistrict === d && styles.modalOptionTextSelected,
-                    ]}
-                  >
-                    {translateDistrict(d, lang)}
-                  </Text>
-                  {selectedDistrict === d && (
-                    <Ionicons name="checkmark" size={18} color={THEME.primary} />
-                  )}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+          ) : null
+        }
+        ListFooterComponent={
+          <View style={styles.disclaimerBox}>
+            <Info size={15} color={COLORS.navy} />
+            <Text style={styles.disclaimerText}>{FMPIS_DISCLAIMER}</Text>
           </View>
-        </Pressable>
-      </Modal>
-
-      {/* Sort Modal */}
-      <Modal
-        visible={showSortModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowSortModal(false)}
-      >
-        <Pressable style={styles.modalOverlay} onPress={() => setShowSortModal(false)}>
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHandle} />
-            <Text style={styles.modalTitle}>{lang === 'ta' ? 'வரிசைப்படுத்து' : 'Sort By'}</Text>
-            {SORT_OPTIONS.map((opt) => (
-              <TouchableOpacity
-                key={opt.value}
-                style={[
-                  styles.modalOption,
-                  sortBy === opt.value && styles.modalOptionSelected,
-                ]}
-                onPress={() => {
-                  setSortBy(opt.value);
-                  setShowSortModal(false);
-                }}
-              >
-                <Text
-                  style={[
-                    styles.modalOptionText,
-                    sortBy === opt.value && styles.modalOptionTextSelected,
-                  ]}
-                >
-                  {translateSortOption(opt.value, lang)}
-                </Text>
-                {sortBy === opt.value && (
-                  <Ionicons name="checkmark" size={18} color={THEME.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+        }
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: THEME.background,
-  },
-  header: {
+  safe: { flex: 1, backgroundColor: COLORS.iceWhite },
+  compareBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: THEME.border,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: THEME.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: THEME.text,
-    letterSpacing: 0.3,
-  },
-  headerSub: {
-    fontSize: 12,
-    color: THEME.textMuted,
-    marginTop: 1,
-  },
-  headerRight: {
-    marginLeft: 'auto',
-  },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F59E0B22',
-    paddingVertical: 7,
-    gap: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F59E0B44',
-  },
-  offlineBannerText: {
-    color: THEME.secondary,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.surface,
-    margin: 16,
-    marginBottom: 10,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: THEME.border,
-  },
-  searchIcon: {
-    marginRight: 10,
-  },
-  searchInput: {
-    flex: 1,
-    color: THEME.text,
-    fontSize: 14,
-    padding: 0,
-  },
-  filtersRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    gap: 8,
-  },
-  filterChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: THEME.surface,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: THEME.primary,
     gap: 5,
-    maxWidth: 160,
-  },
-  filterChipText: {
-    color: THEME.primary,
-    fontSize: 12,
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  countBadge: {
-    marginLeft: 'auto',
-    backgroundColor: THEME.primary,
-    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
   },
-  countText: {
-    color: '#fff',
-    fontSize: 12,
-    fontWeight: '700',
+  compareBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+  staleBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#FCD34D',
   },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 12,
+  staleText: { color: '#92400E', fontSize: 12, fontWeight: '700' },
+  marketBar: {
+    backgroundColor: COLORS.pureWhite,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  priceCard: {
-    backgroundColor: THEME.card,
-    borderRadius: 16,
-    padding: 16,
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.iceWhite,
     borderWidth: 1,
-    borderColor: THEME.border,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    borderColor: COLORS.border,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  speciesInfo: {
-    flex: 1,
-    marginRight: 12,
-  },
-  speciesName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: THEME.text,
-    letterSpacing: 0.2,
-  },
-  speciesTamil: {
-    fontSize: 13,
-    color: THEME.textMuted,
-    marginTop: 2,
-  },
-  priceBlock: {
-    alignItems: 'flex-end',
-  },
-  priceLabel: {
-    fontSize: 9,
-    color: THEME.textMuted,
-    textTransform: 'uppercase',
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-  priceValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: THEME.secondary,
-    letterSpacing: 0.5,
-  },
-  priceUnit: {
-    fontSize: 11,
-    color: THEME.textMuted,
-    marginTop: -2,
-  },
-  trendBadge: {
+  chipActive: { backgroundColor: COLORS.oceanBlue, borderColor: COLORS.oceanBlue },
+  chipText: { fontSize: 13, fontWeight: '600', color: COLORS.textPrimary },
+  chipTextActive: { color: '#FFFFFF' },
+  searchWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    marginTop: 4,
-    gap: 3,
-  },
-  trendText: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: THEME.border,
-    marginVertical: 12,
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  footerItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  footerText: {
-    fontSize: 12,
-    color: THEME.textMuted,
-  },
-  centered: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: 60,
-  },
-  loadingText: {
-    color: THEME.textMuted,
-    marginTop: 12,
-    fontSize: 14,
-  },
-  emptyTitle: {
-    color: THEME.text,
-    fontSize: 17,
-    fontWeight: '700',
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    color: THEME.textMuted,
-    fontSize: 13,
-    marginTop: 6,
-    textAlign: 'center',
-    paddingHorizontal: 32,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'flex-end',
-  },
-  modalSheet: {
-    backgroundColor: THEME.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 20,
-    paddingBottom: 32,
-    maxHeight: '70%',
-    borderTopWidth: 1,
-    borderColor: THEME.border,
-  },
-  modalHandle: {
-    width: 40,
-    height: 4,
-    backgroundColor: THEME.border,
-    borderRadius: 2,
-    alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 16,
-  },
-  modalTitle: {
-    color: THEME.text,
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 12,
-  },
-  modalOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 13,
+    gap: 8,
+    backgroundColor: COLORS.pureWhite,
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
     paddingHorizontal: 12,
-    borderRadius: 10,
-    marginBottom: 4,
+    borderRadius: RADIUS.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    height: 44,
   },
-  modalOptionSelected: {
-    backgroundColor: '#087EAD22',
+  searchInput: { flex: 1, fontSize: 14, color: COLORS.textPrimary },
+  card: {
+    backgroundColor: COLORS.pureWhite,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    ...SHADOWS.sm,
   },
-  modalOptionText: {
-    color: THEME.textMuted,
-    fontSize: 14,
+  cardTop: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 12 },
+  species: { fontSize: 16, fontWeight: '700', color: COLORS.navy },
+  sourceText: { fontSize: 12, color: COLORS.teal, fontWeight: '600', marginTop: 2 },
+  gradeRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
+  gradeBox: {
+    flex: 1,
+    backgroundColor: COLORS.seaMist,
+    borderRadius: RADIUS.sm,
+    paddingVertical: 8,
+    alignItems: 'center',
   },
-  modalOptionTextSelected: {
-    color: THEME.primary,
-    fontWeight: '700',
+  gradeLabel: { fontSize: 11, color: COLORS.slate, fontWeight: '600' },
+  gradeVal: { fontSize: 16, color: COLORS.navy, fontWeight: '800', marginTop: 2 },
+  compareBox: {
+    backgroundColor: COLORS.iceWhite,
+    borderRadius: RADIUS.sm,
+    padding: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
+  compareTitle: { fontSize: 12, fontWeight: '700', color: COLORS.navy },
+  compareVals: { fontSize: 13, color: COLORS.oceanBlue, fontWeight: '700', marginTop: 2 },
+  metaNote: { fontSize: 11, color: COLORS.slate },
+  disclaimerBox: {
+    flexDirection: 'row',
+    gap: 8,
+    backgroundColor: COLORS.seaMist,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    marginTop: 8,
+  },
+  disclaimerText: { flex: 1, fontSize: 11, color: COLORS.textPrimary, lineHeight: 16 },
 });

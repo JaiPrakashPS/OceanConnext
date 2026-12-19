@@ -11,6 +11,7 @@ import CellsPage from './pages/CellsPage';
 import UsersPage from './pages/UsersPage';
 import OfficersPage from './pages/OfficersPage';
 import DataHealthPage from './pages/DataHealthPage';
+import PriceStatusPage from './pages/PriceStatusPage';
 import SettingsPage from './pages/SettingsPage';
 import SOSPage from './pages/SOSPage';
 import SchemesPage from './pages/SchemesPage';
@@ -44,6 +45,7 @@ function AppRoutes() {
         <Route path="users" element={<UsersPage />} />
         <Route path="officers" element={<OfficersPage />} />
         <Route path="data-health" element={<DataHealthPage />} />
+        <Route path="price-status" element={<PriceStatusPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="sos" element={<SOSPage />} />
         <Route path="schemes" element={<SchemesPage />} />

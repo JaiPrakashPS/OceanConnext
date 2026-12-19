@@ -347,5 +347,21 @@ export const initDatabase = async () => {
     );
   `);
 
+  // Cached daily FMPIS harbour prices (Small / Medium / Large grades)
+  database.execSync(`
+    CREATE TABLE IF NOT EXISTS harbour_prices_cache (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      state TEXT DEFAULT 'Tamil Nadu',
+      market TEXT NOT NULL,
+      species TEXT NOT NULL,
+      small REAL,
+      medium REAL,
+      large REAL,
+      updated_on TEXT,
+      retrieved_at TEXT,
+      source TEXT DEFAULT 'FMPIS scrape'
+    );
+  `);
+
   console.log('✅ SQLite database initialized');
 };
