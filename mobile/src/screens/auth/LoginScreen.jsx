@@ -123,7 +123,7 @@ export default function LoginScreen({ navigation }) {
                 <Image source={require('../../../assets/logo1.png')} style={{ width: 58, height: 58 }} resizeMode="contain" />
               </View>
               <Text style={styles.appName}>OceanConnect</Text>
-              <Text style={styles.appTagline}>Fisheries Resource &amp; Marine Safety</Text>
+              <Text style={[styles.appTagline, { textAlign: 'center', paddingHorizontal: 16 }]}>A Smart Fisheries Resource Management and Fishermen Safety System</Text>
             </View>
           </LinearGradient>
 

@@ -44,7 +44,7 @@ export default function LoginPage() {
         <div className={styles.heroContent}>
           <div className={styles.pill}>
             <Waves size={14} />
-            <span>Ocean Connect · Marine &amp; Fisheries Portal</span>
+            <span>OceanConnect · A Smart Fisheries Resource Management and Fishermen Safety System</span>
           </div>
 
           <h2 className={styles.heroTitle}>

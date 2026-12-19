@@ -77,7 +77,7 @@ export default function App() {
       <View style={errStyles.container}>
         <Image source={require('./assets/logo1.png')} style={{ width: 96, height: 96, marginBottom: 16 }} resizeMode="contain" />
         <Text style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '800', letterSpacing: 0.5, marginBottom: 6 }}>OceanConnect</Text>
-        <Text style={{ color: '#94A3B8', fontSize: 13, marginBottom: 20 }}>Fisheries Resource & Marine Safety</Text>
+        <Text style={{ color: '#94A3B8', fontSize: 13, marginBottom: 20, textAlign: 'center', paddingHorizontal: 24 }}>A Smart Fisheries Resource Management and Fishermen Safety System</Text>
         <ActivityIndicator size="large" color="#12A6A6" />
         <Text style={{ color: '#CBD5E1', fontSize: 13, marginTop: 12 }}>Starting OceanConnect...</Text>
       </View>
