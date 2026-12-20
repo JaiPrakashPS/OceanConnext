@@ -10,6 +10,14 @@ const STATUS_COLORS = {
   false_alarm:  { bg: '#f1f5f9', color: '#64748b', border: '#e2e8f0', label: 'False Alarm' },
 };
 
+const LORA_STATUS_COLORS = {
+  not_queued:     { bg: '#f1f5f9', color: '#64748b', border: '#cbd5e1', label: 'Not Queued' },
+  pending:        { bg: '#fffbeb', color: '#d97706', border: '#fde68a', label: 'Pending' },
+  sending:        { bg: '#eff6ff', color: '#0284c7', border: '#bfdbfe', label: 'Sending' },
+  radio_received: { bg: '#ecfdf5', color: '#059669', border: '#a7f3d0', label: 'Radio Received' },
+  failed:         { bg: '#fef2f2', color: '#dc2626', border: '#fecaca', label: 'Failed' },
+};
+
 const EMERGENCY_ICONS = {
   medical:   '🏥', breakdown: '⚓', weather: '🌊',
   capsized:  '🚨', fire: '🔥',    other: '🆘',
@@ -53,7 +61,13 @@ export default function SOSPage() {
     }
   }, [page, statusFilter]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => {
+      load();
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [load]);
 
   const updateStatus = async (id, newStatus) => {
     setUpdating(id);
@@ -78,14 +92,39 @@ export default function SOSPage() {
 
   const tabs = ['all', 'pending', 'acknowledged', 'dispatched', 'resolved', 'false_alarm'];
 
+  const activeSosCount = records.filter((r) => ['pending', 'acknowledged', 'dispatched'].includes(r.status)).length;
+  const loraAckCount = records.filter((r) => r.loRaDelivery?.status === 'radio_received').length;
+  const loraAwaitCount = records.filter((r) => ['not_queued', 'pending', 'sending', undefined].includes(r.loRaDelivery?.status)).length;
+  const loraFailCount = records.filter((r) => r.loRaDelivery?.status === 'failed').length;
+
   return (
     <div className={styles.page}>
       <div className={styles.pageHeader}>
         <div>
           <h1 className={styles.pageTitle}>🆘 SOS Emergency Monitor</h1>
-          <p className={styles.pageSubtitle}>{total} total distress calls · Real-time maritime safety response</p>
+          <p className={styles.pageSubtitle}>{total} total distress calls · Real-time maritime safety &amp; LoRa delivery</p>
         </div>
         <button className="btn btn-ghost btn-sm" onClick={load}>↻ Refresh Feed</button>
+      </div>
+
+      {/* LoRa & SOS Summary Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12, marginBottom: 16 }}>
+        <div className="ds-card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Active SOS Requests</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: '#dc2626' }}>{activeSosCount}</div>
+        </div>
+        <div className="ds-card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>LoRa Receiver Acknowledged</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: '#059669' }}>{loraAckCount}</div>
+        </div>
+        <div className="ds-card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Awaiting LoRa Transmission</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: '#d97706' }}>{loraAwaitCount}</div>
+        </div>
+        <div className="ds-card" style={{ padding: 14 }}>
+          <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Failed LoRa Transmissions</div>
+          <div style={{ fontSize: 22, fontWeight: 700, color: '#64748b' }}>{loraFailCount}</div>
+        </div>
       </div>
 
       {feedback.message && (
@@ -129,96 +168,151 @@ export default function SOSPage() {
           </p>
         </div>
       ) : (
-        <div className={styles.sosGrid}>
-          {records.map(item => {
-            const cfg = STATUS_COLORS[item.status] || STATUS_COLORS.pending;
-            const lat = item.location?.lat;
-            const lng = item.location?.lng;
+        <div className="ds-card" style={{ overflowX: 'auto' }}>
+          <table className="ds-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                <th>SOS ID</th>
+                <th>Fisherman &amp; Details</th>
+                <th>SOS Status</th>
+                <th>LoRa Delivery</th>
+                <th>Gateway Status</th>
+                <th>Received Time</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.map((item) => {
+                const cfg = STATUS_COLORS[item.status] || STATUS_COLORS.pending;
+                const loraState = item.loRaDelivery?.status || 'pending';
+                const loraCfg = LORA_STATUS_COLORS[loraState] || LORA_STATUS_COLORS.pending;
+                const gw = item.gatewayDelivery || {};
+                const receivedTs = gw.receivedAt || item.loRaDelivery?.receivedAt;
+                const lat = item.location?.lat;
+                const lng = item.location?.lng;
 
-            return (
-              <div key={item._id} className={styles.sosCard} style={{ borderLeftColor: cfg.color }}>
-                <div className={styles.sosCardTop}>
-                  <div className={styles.sosEmergency}>
-                    <span className={styles.sosEmIcon}>{EMERGENCY_ICONS[item.emergencyType] || '🆘'}</span>
-                    <div>
-                      <div className={styles.sosType}>{item.emergencyType?.replace(/_/g, ' ') || 'Emergency'}</div>
-                      <div className={styles.sosUser}>
-                        {item.fishermenId?.name || item.userId?.name || 'Unknown Fisherman'} · {item.fishermenId?.phone || ''}
+                return (
+                  <tr key={item._id}>
+                    <td style={{ fontFamily: 'monospace', fontSize: 12, whiteSpace: 'nowrap' }}>
+                      {item.messageId || item._id.slice(-8)}
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>
+                        {EMERGENCY_ICONS[item.emergencyType] || '🆘'} {item.emergencyType?.replace(/_/g, ' ') || 'Emergency'}
                       </div>
-                    </div>
-                  </div>
-                  <span
-                    className={styles.sosBadge}
-                    style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}` }}
-                  >
-                    {cfg.label}
-                  </span>
-                </div>
-
-                {(item.message || item.description) && (
-                  <p className={styles.sosDesc}>{item.message || item.description}</p>
-                )}
-
-                <div className={styles.sosMeta}>
-                  <span>🕒 {timeAgo(item.createdAt)}</span>
-                  {lat && lng && (
-                    <a
-                      href={`https://maps.google.com/?q=${lat},${lng}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.mapsLink}
-                    >
-                      📍 Open GPS ({Number(lat).toFixed(3)}, {Number(lng).toFixed(3)})
-                    </a>
-                  )}
-                </div>
-
-                {/* Action Buttons */}
-                {item.status === 'pending' && (
-                  <div className={styles.sosActions}>
-                    <button
-                      className="btn btn-sm btn-ghost"
-                      style={{ color: '#d97706', borderColor: '#fde68a' }}
-                      disabled={updating === item._id}
-                      onClick={() => updateStatus(item._id, 'acknowledged')}
-                    >
-                      ✓ Acknowledge
-                    </button>
-                    <button
-                      className="btn btn-sm btn-ghost"
-                      style={{ color: '#64748b' }}
-                      disabled={updating === item._id}
-                      onClick={() => updateStatus(item._id, 'false_alarm')}
-                    >
-                      ✗ False Alarm
-                    </button>
-                  </div>
-                )}
-                {item.status === 'acknowledged' && (
-                  <div className={styles.sosActions}>
-                    <button
-                      className="btn btn-sm btn-primary"
-                      disabled={updating === item._id}
-                      onClick={() => updateStatus(item._id, 'dispatched')}
-                    >
-                      🚤 Dispatch Coastguard / Team
-                    </button>
-                  </div>
-                )}
-                {item.status === 'dispatched' && (
-                  <div className={styles.sosActions}>
-                    <button
-                      className="btn btn-sm btn-success"
-                      disabled={updating === item._id}
-                      onClick={() => updateStatus(item._id, 'resolved')}
-                    >
-                      ✅ Mark Incident Resolved
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                      <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
+                        {item.fishermenId?.name || item.userId?.name || 'Unknown Fisherman'}
+                        {item.fishermenId?.phone ? ` · ${item.fishermenId.phone}` : ''}
+                      </div>
+                      {(item.message || item.description) && (
+                        <div style={{ fontSize: 12, marginTop: 2 }}>{item.message || item.description}</div>
+                      )}
+                      <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>
+                        🕒 {timeAgo(item.createdAt)}
+                        {lat !== undefined && lng !== undefined && (
+                          <>
+                            {' · '}
+                            <a
+                              href={`https://maps.google.com/?q=${lat},${lng}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ color: '#0284c7' }}
+                            >
+                              📍 {Number(lat).toFixed(3)}, {Number(lng).toFixed(3)}
+                            </a>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={styles.sosBadge}
+                        style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}` }}
+                      >
+                        {cfg.label}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        className={styles.sosBadge}
+                        style={{ background: loraCfg.bg, color: loraCfg.color, border: `1px solid ${loraCfg.border}` }}
+                      >
+                        {loraCfg.label}
+                      </span>
+                      {item.loRaDelivery?.attempts > 0 && (
+                        <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 4 }}>
+                          Attempts: {item.loRaDelivery.attempts}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {gw.received ? (
+                        <span
+                          className={styles.sosBadge}
+                          style={{ background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0' }}
+                        >
+                          Gateway Received{gw.rssi != null ? ` (${gw.rssi} dBm)` : ''}
+                        </span>
+                      ) : (
+                        <span
+                          className={styles.sosBadge}
+                          style={{ background: '#f1f5f9', color: '#64748b', border: '1px solid #e2e8f0' }}
+                        >
+                          Awaiting Gateway
+                        </span>
+                      )}
+                    </td>
+                    <td style={{ fontSize: 12, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
+                      {receivedTs ? new Date(receivedTs).toLocaleString() : '—'}
+                    </td>
+                    <td>
+                      {item.status === 'pending' && (
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            className="btn btn-sm btn-ghost"
+                            style={{ color: '#d97706', borderColor: '#fde68a' }}
+                            disabled={updating === item._id}
+                            onClick={() => updateStatus(item._id, 'acknowledged')}
+                          >
+                            ✓ Acknowledge
+                          </button>
+                          <button
+                            className="btn btn-sm btn-ghost"
+                            style={{ color: '#64748b' }}
+                            disabled={updating === item._id}
+                            onClick={() => updateStatus(item._id, 'false_alarm')}
+                          >
+                            ✗ False Alarm
+                          </button>
+                        </div>
+                      )}
+                      {item.status === 'acknowledged' && (
+                        <button
+                          className="btn btn-sm btn-primary"
+                          disabled={updating === item._id}
+                          onClick={() => updateStatus(item._id, 'dispatched')}
+                        >
+                          🚤 Dispatch Team
+                        </button>
+                      )}
+                      {item.status === 'dispatched' && (
+                        <button
+                          className="btn btn-sm btn-success"
+                          disabled={updating === item._id}
+                          onClick={() => updateStatus(item._id, 'resolved')}
+                        >
+                          ✅ Resolve
+                        </button>
+                      )}
+                      {['resolved', 'false_alarm'].includes(item.status) && (
+                        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Closed</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
 

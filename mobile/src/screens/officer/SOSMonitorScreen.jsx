@@ -186,6 +186,43 @@ function SOSCard({ item, onAction, onViewDetails }) {
           </Text>
           <Ionicons name="open-outline" size={12} color={THEME.danger} />
         </TouchableOpacity>
+
+        {/* LoRa & Gateway Status */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+          {(() => {
+            const lora = item.loRaDelivery?.status || 'pending';
+            const loraLabel =
+              lora === 'radio_received' ? 'LoRa: Radio Received'
+                : lora === 'sending' ? 'LoRa: Sending'
+                  : lora === 'failed' ? 'LoRa: Failed'
+                    : lora === 'not_queued' ? 'LoRa: Not Queued'
+                      : 'LoRa: Pending';
+            const loraColor =
+              lora === 'radio_received' ? '#059669'
+                : lora === 'failed' ? '#DC2626'
+                  : lora === 'sending' ? '#0284C7'
+                    : '#D97706';
+            return (
+              <View style={{ backgroundColor: loraColor + '18', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: loraColor }}>{loraLabel}</Text>
+              </View>
+            );
+          })()}
+          {item.gatewayDelivery?.received && (
+            <View style={{ backgroundColor: '#05966918', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '700', color: '#059669' }}>
+                {`Gateway Received${item.gatewayDelivery.rssi != null ? ` (${item.gatewayDelivery.rssi} dBm)` : ''}`}
+              </Text>
+            </View>
+          )}
+          {!!item.fishermenId?.district && (
+            <View style={{ backgroundColor: '#087EAD18', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
+              <Text style={{ fontSize: 11, fontWeight: '600', color: '#087EAD' }}>
+                {item.fishermenId.district}
+              </Text>
+            </View>
+          )}
+        </View>
       </TouchableOpacity>
 
       {/* Expanded details */}

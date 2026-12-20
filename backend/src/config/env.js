@@ -25,4 +25,5 @@ module.exports = {
   firebase: {
     projectId: process.env.FIREBASE_PROJECT_ID || '',
   },
+  loraDeviceToken: process.env.LORA_DEVICE_TOKEN || '',
 };

@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNetwork } from '../../store/NetworkContext';
 import { useAuth } from '../../store/AuthContext';
@@ -62,7 +63,13 @@ export default function SOSScreen({ navigation }) {
   const [secondsLeft,     setSecondsLeft]       = useState(3);
   const [loraStage,       setLoraStage]         = useState('idle'); // idle | connecting | transmitting | hopping | simulationComplete
   const [deliveryStatus,  setDeliveryStatus]   = useState('pending'); // pending | sent | failed
+  const [loraStatus,      setLoraStatus]       = useState('not_queued'); // not_queued | pending | sending | radio_received | failed
+  const [gatewayReceived, setGatewayReceived]  = useState(false);
+  const [refreshingLora,  setRefreshingLora]   = useState(false);
+  const [syncError,       setSyncError]        = useState('');
+  const [officerStatus,   setOfficerStatus]    = useState('pending'); // pending | acknowledged | dispatched | resolved
   const [messageId,       setMessageId]        = useState(null);
+  const lastPayloadRef   = useRef(null);
 
   // ── Refs ───────────────────────────────────────────────────────────────────
   const holdTimer        = useRef(null);
@@ -73,6 +80,66 @@ export default function SOSScreen({ navigation }) {
   const ringOpacity      = useRef(new Animated.Value(1)).current;
   const confirmScale     = useRef(new Animated.Value(0)).current;
   const holdProgressAnim = useRef(new Animated.Value(0)).current;
+
+  // ── Restore Active Unresolved SOS on Mount ─────────────────────────────────
+  useEffect(() => {
+    let mounted = true;
+    const ACTIVE_KEY = `active_sos_${user?.id || 'default'}`;
+    (async () => {
+      try {
+        const cachedRaw = await AsyncStorage.getItem(ACTIVE_KEY);
+        if (cachedRaw && mounted) {
+          const cached = JSON.parse(cachedRaw);
+          if (cached?.messageId) {
+            lastPayloadRef.current = cached.payload || null;
+            setMessageId(cached.messageId);
+            setDeliveryStatus(cached.deliveryStatus || 'pending');
+            setLoraStatus(cached.loraStatus || 'not_queued');
+            setGatewayReceived(Boolean(cached.gatewayReceived));
+            setOfficerStatus(cached.officerStatus || 'pending');
+            setLoraStage('simulationComplete');
+            setSosConfirmed(true);
+            confirmScale.setValue(1);
+          }
+        }
+      } catch {}
+
+      if (isConnected) {
+        try {
+          const res = await api.get(ENDPOINTS.SOS_ACTIVE);
+          const active = res.data?.data;
+          if (!mounted) return;
+          if (active) {
+            const msgId = active.messageId || String(active._id);
+            setMessageId(msgId);
+            setDeliveryStatus('sent');
+            setLoraStatus(active.loRaDelivery?.status || 'pending');
+            setGatewayReceived(Boolean(active.gatewayDelivery?.received));
+            setOfficerStatus(active.status || 'pending');
+            setLoraStage('simulationComplete');
+            setSosConfirmed(true);
+            confirmScale.setValue(1);
+            await AsyncStorage.setItem(
+              ACTIVE_KEY,
+              JSON.stringify({
+                messageId: msgId,
+                deliveryStatus: 'sent',
+                loraStatus: active.loRaDelivery?.status || 'pending',
+                gatewayReceived: Boolean(active.gatewayDelivery?.received),
+                officerStatus: active.status || 'pending',
+              })
+            );
+          } else {
+            await AsyncStorage.removeItem(ACTIVE_KEY);
+            setSosConfirmed(false);
+            setMessageId(null);
+            setOfficerStatus('pending');
+          }
+        } catch {}
+      }
+    })();
+    return () => { mounted = false; };
+  }, [user?.id, isConnected]);
 
   // ── Location on Mount ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -195,8 +262,26 @@ export default function SOSScreen({ navigation }) {
       status:         'pending',
     };
 
-    // No IoT hardware in this build: send SOS directly to district officer via backend API, with offline SQLite fallback.
+    lastPayloadRef.current = payload;
     setLoraStage('transmitting');
+    setLoraStatus('not_queued');
+    setGatewayReceived(false);
+    setOfficerStatus('pending');
+    setSyncError('');
+    const ACTIVE_KEY = `active_sos_${user?.id || 'default'}`;
+    try {
+      await AsyncStorage.setItem(
+        ACTIVE_KEY,
+        JSON.stringify({
+          messageId: generatedMessageId,
+          payload,
+          deliveryStatus: 'pending',
+          loraStatus: 'not_queued',
+          gatewayReceived: false,
+          officerStatus: 'pending',
+        })
+      );
+    } catch {}
     let savedLocalId = null;
     try {
       savedLocalId = await saveSOSOffline(payload);
@@ -204,19 +289,117 @@ export default function SOSScreen({ navigation }) {
 
     try {
       const res = await api.post(ENDPOINTS.SOS, payload);
-      const serverId = res.data?.data?._id;
+      const sosDoc = res.data?.data;
+      const serverId = sosDoc?._id;
       if (savedLocalId && serverId) {
         try { markSOSSynced(savedLocalId, serverId); } catch {}
       }
       setLoraStage('simulationComplete');
       setDeliveryStatus('sent');
+      const nextLora = sosDoc?.loRaDelivery?.status || 'pending';
+      const nextGw = Boolean(sosDoc?.gatewayDelivery?.received);
+      const nextOfficer = sosDoc?.status || 'pending';
+      setLoraStatus(nextLora);
+      setGatewayReceived(nextGw);
+      setOfficerStatus(nextOfficer);
+      try {
+        await AsyncStorage.setItem(
+          ACTIVE_KEY,
+          JSON.stringify({
+            messageId: generatedMessageId,
+            deliveryStatus: 'sent',
+            loraStatus: nextLora,
+            gatewayReceived: nextGw,
+            officerStatus: nextOfficer,
+          })
+        );
+      } catch {}
     } catch (err) {
+      if (err?.response?.status === 409 && err?.response?.data?.data) {
+        const existing = err.response.data.data;
+        const existingMsgId = existing.messageId || String(existing._id);
+        setMessageId(existingMsgId);
+        setDeliveryStatus('sent');
+        setLoraStatus(existing.loRaDelivery?.status || 'pending');
+        setGatewayReceived(Boolean(existing.gatewayDelivery?.received));
+        setOfficerStatus(existing.status || 'pending');
+        setLoraStage('simulationComplete');
+        return;
+      }
       setLoraStage('simulationComplete');
       setDeliveryStatus(savedLocalId ? 'pending' : 'failed');
+      setLoraStatus('not_queued');
+      setSyncError(err?.response?.data?.message || err?.message || 'Network error');
     } finally {
       setSubmitting(false);
     }
   };
+
+  // ── Refresh LoRa Delivery & Officer Status ────────────────────────────────
+  const refreshLoRaStatus = async (targetMsgId) => {
+    const idToCheck = targetMsgId || messageId;
+    if (!idToCheck) return;
+    setRefreshingLora(true);
+    const ACTIVE_KEY = `active_sos_${user?.id || 'default'}`;
+    try {
+      if (deliveryStatus !== 'sent' && lastPayloadRef.current) {
+        const postRes = await api.post(ENDPOINTS.SOS, lastPayloadRef.current);
+        const sosDoc = postRes.data?.data;
+        if (sosDoc) {
+          setDeliveryStatus('sent');
+          setSyncError('');
+          setLoraStatus(sosDoc.loRaDelivery?.status || 'pending');
+          setGatewayReceived(Boolean(sosDoc.gatewayDelivery?.received));
+          setOfficerStatus(sosDoc.status || 'pending');
+          return;
+        }
+      }
+      const res = await api.get(ENDPOINTS.SOS_LORA_STATUS(idToCheck));
+      const d = res.data?.data;
+      if (d) {
+        if (d.status === 'resolved' || d.status === 'false_alarm') {
+          await AsyncStorage.removeItem(ACTIVE_KEY);
+          setSosConfirmed(false);
+          setMessageId(null);
+          setOfficerStatus('pending');
+          setHoldProgress(0);
+          confirmScale.setValue(0);
+          Alert.alert('SOS Resolved', 'Your emergency alert has been resolved by the Fisheries Officer.');
+          return;
+        }
+        setDeliveryStatus('sent');
+        setSyncError('');
+        const nextLora = d.loRaDelivery?.status || 'pending';
+        const nextGw = Boolean(d.gatewayDelivery?.received);
+        const nextOfficer = d.status || 'pending';
+        setLoraStatus(nextLora);
+        setGatewayReceived(nextGw);
+        setOfficerStatus(nextOfficer);
+        await AsyncStorage.setItem(
+          ACTIVE_KEY,
+          JSON.stringify({
+            messageId: idToCheck,
+            deliveryStatus: 'sent',
+            loraStatus: nextLora,
+            gatewayReceived: nextGw,
+            officerStatus: nextOfficer,
+          })
+        );
+      }
+    } catch (err) {
+      setSyncError(err?.response?.data?.message || err?.message || 'Unable to reach server');
+    } finally {
+      setRefreshingLora(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!sosConfirmed || !messageId || !isConnected) return;
+    const timer = setInterval(() => {
+      refreshLoRaStatus(messageId);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [sosConfirmed, messageId, isConnected, deliveryStatus]);
 
   // ── Cancel SOS ────────────────────────────────────────────────────────────
   const handleCancel = () => {
@@ -389,22 +572,76 @@ export default function SOSScreen({ navigation }) {
                 </View>
               ) : (
                 <View style={styles.helpOnWayCard}>
-                  <Ionicons name={deliveryStatus === 'sent' ? 'cloud-done-outline' : 'cloud-upload-outline'} size={28} color={deliveryStatus === 'sent' ? '#10B981' : '#F59E0B'} />
+                  <Ionicons
+                    name={
+                      loraStatus === 'radio_received'
+                        ? 'checkmark-done-circle-outline'
+                        : loraStatus === 'failed'
+                          ? 'alert-circle-outline'
+                          : loraStatus === 'sending'
+                            ? 'radio-outline'
+                            : loraStatus === 'pending'
+                              ? 'time-outline'
+                              : 'cloud-upload-outline'
+                    }
+                    size={28}
+                    color={
+                      loraStatus === 'radio_received'
+                        ? '#10B981'
+                        : loraStatus === 'failed'
+                          ? '#EF4444'
+                          : loraStatus === 'sending'
+                            ? '#3B82F6'
+                            : '#F59E0B'
+                    }
+                  />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.helpOnWayTitle}>
-                      {deliveryStatus === 'sent' ? 'Sent to backend' : deliveryStatus === 'failed' ? 'Sync failed' : 'Pending sync'}
+                      {loraStatus === 'radio_received'
+                        ? 'Receiver confirmed receipt'
+                        : loraStatus === 'failed'
+                          ? 'Receiver acknowledgement not received'
+                          : loraStatus === 'sending'
+                            ? 'Sending emergency message'
+                            : loraStatus === 'pending'
+                              ? 'Waiting for LoRa transmission'
+                              : 'Waiting to synchronize'}
                     </Text>
                     <Text style={styles.helpOnWayDesc}>
-                      {`Message ${messageId || ''} was not confirmed by Bluetooth, LoRa, a relay, or a control station. ${deliveryStatus === 'sent' ? 'The backend accepted the SOS record.' : 'It remains available for retry.'}`}
+                      {`ID: ${messageId || '—'} · Backend: ${deliveryStatus === 'sent' ? 'Synced' : 'Saved offline'}${gatewayReceived ? ' · Gateway: Received' : ''}`}
                     </Text>
+                    <Text style={{ color: '#93C5FD', fontSize: 12, fontWeight: '600', marginTop: 4 }}>
+                      {officerStatus === 'dispatched'
+                        ? 'Officer Status: Rescue Team Dispatched'
+                        : officerStatus === 'acknowledged'
+                          ? 'Officer Status: Acknowledged — Help on the way'
+                          : 'Officer Status: Pending Review (New SOS locked until resolved)'}
+                    </Text>
+                    {!!syncError && deliveryStatus !== 'sent' && (
+                      <Text style={{ color: '#F59E0B', fontSize: 11, marginTop: 4 }}>
+                        {`Sync note: ${syncError}`}
+                      </Text>
+                    )}
+                    <TouchableOpacity
+                      onPress={() => refreshLoRaStatus(messageId)}
+                      disabled={refreshingLora}
+                      style={{ marginTop: 8, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 }}
+                    >
+                      <Ionicons name="refresh" size={14} color="#087EAD" />
+                      <Text style={{ color: '#087EAD', fontSize: 12, fontWeight: '700' }}>
+                        {refreshingLora ? 'Refreshing...' : 'Refresh LoRa Status'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
                 </View>
               )}
               
-              <TouchableOpacity style={styles.cancelSosBtn} onPress={handleCancel} activeOpacity={0.8} disabled={loraStage !== 'simulationComplete' && loraStage !== 'idle'}>
-                <Ionicons name="close-circle-outline" size={18} color={loraStage !== 'simulationComplete' ? '#94A3B8' : '#EF4444'} />
-                <Text style={[styles.cancelSosBtnText, loraStage !== 'simulationComplete' && { color: '#94A3B8' }]}>{t('sos.cancelAlert')}</Text>
-              </TouchableOpacity>
+              {deliveryStatus !== 'sent' && (
+                <TouchableOpacity style={styles.cancelSosBtn} onPress={handleCancel} activeOpacity={0.8} disabled={loraStage !== 'simulationComplete' && loraStage !== 'idle'}>
+                  <Ionicons name="close-circle-outline" size={18} color={loraStage !== 'simulationComplete' ? '#94A3B8' : '#EF4444'} />
+                  <Text style={[styles.cancelSosBtnText, loraStage !== 'simulationComplete' && { color: '#94A3B8' }]}>{t('sos.cancelAlert')}</Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
 

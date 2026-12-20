@@ -240,6 +240,10 @@ export default function OfficerHomeScreen({ navigation }) {
 
   useEffect(() => {
     loadData();
+    const timer = setInterval(() => {
+      fetchOverview(true);
+    }, 15000);
+    return () => clearInterval(timer);
   }, []);
 
   const onRefresh = useCallback(() => {
@@ -517,6 +521,22 @@ export default function OfficerHomeScreen({ navigation }) {
                         {(sos.urgency || sos.priority || 'Unknown').toUpperCase()}
                       </Text>
                     </View>
+                  </View>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                    <Text style={{ fontSize: 11, fontWeight: '600', color: sos.loRaDelivery?.status === 'radio_received' ? '#059669' : '#D97706' }}>
+                      {sos.loRaDelivery?.status === 'radio_received'
+                        ? 'LoRa: Radio Received'
+                        : sos.loRaDelivery?.status === 'failed'
+                          ? 'LoRa: Failed'
+                          : sos.loRaDelivery?.status === 'sending'
+                            ? 'LoRa: Sending'
+                            : 'LoRa: Pending'}
+                    </Text>
+                    {sos.gatewayDelivery?.received && (
+                      <Text style={{ fontSize: 11, fontWeight: '600', color: '#059669' }}>
+                        {`· Gateway (${sos.gatewayDelivery.rssi ?? 'OK'} dBm)`}
+                      </Text>
+                    )}
                   </View>
                   <Text style={styles.sosType}>
                     {sos.emergencyType ? (t(`sos.types.${sos.emergencyType}`) || sos.emergencyType) : (t('sos.button') || 'Emergency')}

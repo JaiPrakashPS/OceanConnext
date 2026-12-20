@@ -11,7 +11,7 @@ const getMetroHost = () => {
       }
     }
   } catch (_) {}
-  return '10.196.76.123';
+  return '10.58.84.123';
 };
 
 export const API_BASE_URL = `http://${getMetroHost()}:5000/api/v1`;
@@ -45,7 +45,9 @@ export const ENDPOINTS = {
   // SOS
   SOS: '/sos',
   SOS_SYNC: '/sos/sync',
+  SOS_ACTIVE: '/sos/active',
   SOS_STATUS: (id) => `/sos/${id}/status`,
+  SOS_LORA_STATUS: (messageId) => `/sos/status/${messageId}`,
 
   // Complaints
   COMPLAINTS: '/complaints',
